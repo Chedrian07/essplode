@@ -1,0 +1,3 @@
+- 3D games that use tessellation run much faster: the Unigine Heaven benchmark went from about 16 to 27 frames per second.
+- Games that stayed black in full screen, such as some made with Unity, now show their picture.
+- Very large 3D drawing jobs are sent to the Mac's graphics chip in smaller pieces, so they should hold up the rest of the Mac less.

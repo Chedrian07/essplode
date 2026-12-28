@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+# "as --32 a.s b.s -o c.o": GNU as reads its files as one; mingw's assembly becomes ELF on the way.
+import os,subprocess,sys
+src=open(os.path.join(os.path.dirname(os.path.realpath(__file__)),'i386-elf-gcc')).read().split('\na=[x for x')[0]
+g={}; exec(src,g)
+a=sys.argv[1:]
+if '--version' in a: sys.exit(0)
+o=a[a.index('-o')+1]
+t=''.join(open(x).read()+'\n' for x in a if x.endswith('.s'))
+open(o+'.all.s','w').write(g['elf'](t))
+sys.exit(subprocess.call([g['L']+'clang','--target=i386-unknown-none-elf','-march=i386','-x','assembler','-c',o+'.all.s','-o',o]))

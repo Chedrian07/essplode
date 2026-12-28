@@ -1,0 +1,81 @@
+#!/bin/sh
+# One virtual output. Use an existing X mode first, then try a CVT modeline.
+set -eu
+mode=${1}x${2}
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    # KDE Plasma: kscreen-doctor picks a mode the output already lists (the EDID carries the window's size), so take
+    # the fastest exact W x H mode of an enabled output. The list can lag the window by a moment: ask up to 10 times,
+    # 0.2 s apart, but stop at once when kscreen-doctor gives no usable answer (no KScreen backend: not KDE). Qt must
+    # use Wayland, or Plasma 5 asks Xwayland instead of KWin. The Python prints "<output name> <mode id>" and exits 0,
+    # exits 1 when the mode is not listed yet, 3 when the answer is not KScreen JSON. Both values are checked again
+    # before they reach a command line.
+    if command -v kscreen-doctor >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+        n=0
+        while [ "$n" -lt 10 ]; do
+            rc=0
+            found=$(QT_QPA_PLATFORM=wayland XDG_SESSION_TYPE=wayland kscreen-doctor -j 2>/dev/null | python3 -I -c '
+import json, sys
+w, h = int(sys.argv[1]), int(sys.argv[2])
+try:
+    doc = json.load(sys.stdin)
+    outputs = doc["outputs"]
+    if not isinstance(outputs, list):
+        raise TypeError
+except (ValueError, KeyError, TypeError):
+    sys.exit(3)
+for o in outputs:
+    if not isinstance(o, dict) or o.get("enabled") is not True:
+        continue
+    best = None
+    for m in o.get("modes") or []:
+        if not isinstance(m, dict) or not isinstance(m.get("size"), dict):
+            continue
+        if (m["size"].get("width"), m["size"].get("height")) != (w, h) or m.get("id") is None:
+            continue
+        rate = m.get("refreshRate")
+        if isinstance(rate, (int, float)) and (best is None or rate > best[0]):
+            best = (rate, m["id"])
+    if best and o.get("name"):
+        print(o["name"], best[1])
+        sys.exit(0)
+sys.exit(1)
+' "$1" "$2") || rc=$?
+            [ "$rc" -eq 3 ] && break
+            name=${found%% *}
+            id=${found#* }
+            ok=1
+            case "$name" in ''|*[!A-Za-z0-9._-]*) ok= ;; esac
+            case "$id" in ''|*[!0-9A-Za-z:_.@-]*) ok= ;; esac
+            if [ "$rc" -eq 0 ] && [ -n "$ok" ] &&
+                QT_QPA_PLATFORM=wayland XDG_SESSION_TYPE=wayland kscreen-doctor "output.$name.mode.$id" >/dev/null 2>&1; then
+                exit 0
+            fi
+            n=$((n + 1))
+            if [ "$n" -lt 10 ]; then sleep 0.2; fi
+        done
+    fi
+    # wlr-randr on wlroots compositors; GNOME (mutter) needs its D-Bus API instead.
+    if command -v wlr-randr >/dev/null 2>&1; then
+        output=$(wlr-randr | awk '/^[^[:space:]]/ {print $1; exit}')
+        if [ -n "$output" ] && wlr-randr --output "$output" --mode "$mode" 2>/dev/null; then
+            exit 0
+        fi
+        if [ -n "$output" ] && wlr-randr --output "$output" --custom-mode "$mode@60Hz" 2>/dev/null; then
+            exit 0
+        fi
+    fi
+    exec /usr/local/libexec/sfresize-gnome "$1" "$2"
+else
+    output=$(xrandr --query | awk '$2 == "connected" {print $1; exit}')
+    [ -n "$output" ] || exit 1
+    xrandr --output "$output" --mode "$mode" 2>/dev/null && exit 0
+    name=sf-$mode
+    xrandr --output "$output" --mode "$name" 2>/dev/null && exit 0
+    set -f
+    # cvt emits the quoted name followed by numeric timings and sync flags.
+    set -- $(cvt "$1" "$2" 60 | awk '$1 == "Modeline" {$1=$2=""; print; exit}')
+    [ "$#" -ge 9 ] || exit 1
+    xrandr --newmode "$name" "$@" 2>/dev/null || :
+    xrandr --addmode "$output" "$name"
+    xrandr --output "$output" --mode "$name"
+fi

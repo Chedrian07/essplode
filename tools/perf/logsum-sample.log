@@ -1,0 +1,40 @@
+old unrelated line before any session
+sound: 99 dropouts of 5 ms in the last second; core 0 was at most 999 ms late
+== started 2026-12-16 20:00:00 UTC
+sound: 8 dropouts of 5 ms in the last second; core 0 was at most 5 ms late
+sound: 2 dropouts of 5 ms in the last second; core 0 was at most 10 ms late
+sound: 8 dropouts of 5 ms in the last second; core 0 was at most 20 ms late
+sound: 8 dropouts of 5 ms in the last second; core 0 was at most 30 ms late
+sound: 4 dropouts of 5 ms in the last second; core 0 was at most 15 ms late
+sound: 2 holes in what Windows sent, last second
+noise sound: 5 holes in what Windows sent, last second extra
+sound: the Mac asked for more after 31 ms
+sound: the Mac asked for more after 45 ms
+sound: the Mac asked for more after 12 ms
+core 0 stalled 125.0 ms (exit 3 rip fffff8027180e5c0)
+core 1 stalled 70.5 ms (exit 2 rip deadbeef00112233)
+core 0 stalled 200.0 ms (exit 4 rip fffff8027180e5c0)
+screen: Windows made 60 frames/s, the window showed 59 of them; longest wait for a new one 120 ms
+screen: Windows made 56 frames/s, the window showed 55 of them; longest wait for a new one 80 ms
+core 1 stalled 55.0 ms (exit 1 rip ccccccccdddddddd)
+77.808 s, core 0: 819982 exceptions, 123 instructions interpreted
+== started Thu Dec 17 19:00:00 2026
+binary noise: some garbage before the session lines
+sound: 8 dropouts of 5 ms in the last second; core 0 was at most 5 ms late
+sound: 7 dropouts of 5 ms in the last second; core 0 was at most 19 ms late
+sound: 8 dropouts of 5 ms in the last second; core 0 was at most 23 ms late
+sound: 8 dropouts of 5 ms in the last second; core 0 was at most 42 ms late
+extra text before sound: 3 holes in what Windows sent, last second trailing text
+sound: 2 holes in what Windows sent, last second
+sound: the Mac asked for more after 31 ms
+sound: the Mac asked for more after 50 ms
+core 0 stalled 125.0 ms (exit 3 rip fffff8027180e5c0)
+core 1 stalled 60.5 ms (exit 1 rip 1111222233334444)
+core 0 stalled 200.0 ms (exit 4 rip fffff8027180e5c0)
+core 2 stalled 80.0 ms (exit 5 rip 5555666677778888)
+core 1 stalled 55.0 ms (exit 2 rip 9999aaaabbbbcccc)
+core 0 stalled 90.0 ms (exit 6 rip ddddeeeeffff0000)
+screen: Windows made 50 frames/s, the window showed 48 of them; longest wait for a new one 90 ms
+screen: Windows made 60 frames/s, the window showed 58 of them; longest wait for a new one 150 ms
+screen: Windows made 58 frames/s, the window showed 56 of them; longest wait for a new one 110 ms
+123.456 s, core 0: 42 exceptions, 7 instructions interpreted

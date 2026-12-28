@@ -1,0 +1,8 @@
+- Cumpute has a new look. The list of machines is liquid that runs round the screen of the running one, and a machine's window grows out of its picture. View > Dark Mode has three looks to choose from.
+- New machine, Settings, Snapshots, Guest Tools and Details open inside the main window, and installing a system shows about how far it is.
+- A microphone for Windows 7, 10 and 11, Ubuntu and Fedora. It is off until you turn on Microphone in a machine's settings, and macOS asks you first.
+- IPv6 in your machines while your Mac has it.
+- Windows Setup no longer stops with a blue screen now and then, and no longer gets key presses meant for the start of the disc.
+- Installing Windows 7 no longer stops at a boot menu.
+- New machine shows whether a Windows 10 or 11 disc has Home or Pro and lets you choose. Before, a disc with only Home did not install.
+- 3D games that keep more and more in memory no longer get slower the longer they run.

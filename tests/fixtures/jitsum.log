@@ -1,0 +1,47 @@
+old line before any session
+jit: code cache full (blocks), wiped: 999 blocks, 999 links, 999 maps, 99.9 MB of code
+sound: 99 dropouts of 5 ms in the last second; core 0 was at most 99 ms late
+hda: stall at 999.00 s: rip 9999 cpl 0 halted 0 exit 9 irq 9 interp 999 flushes?
+== started Mon Jan 1 00:00:00 2026
+jit: code cache full (links), wiped: 10 blocks, 20 links, 30 maps, 1.0 MB of code
+sound: 1 dropouts of 5 ms in the last second; core 0 was at most 5 ms late
+hda: stall at 5.00 s: rip 1111111111111111 cpl 0 halted 0 exit 1 irq 0 interp 10 flushes?
+main: core 0: 1 exceptions, 1 instructions interpreted
+jit: 7 blocks, 70 x86 instructions, 70.0 KB of ARM code, 7.0 ms translating, 1 flushes, 1 renumberings, 1 blocks lost to writes, 1 found stale
+jit: exits: link 1, jump miss 2, interpret 3, irq 4, fault 5, stage 2 6, io 7; MMIO in place 8, all 9; in the VM: pages mapped 10, jumps found 11, links made 12, address space switches 13 (14 records, 15 walks)
+== started Tue Jan 2 00:00:00 2026
+jit: code cache full (blocks), wiped: 1000 blocks, 2000 links, 3000 maps, 10.0 MB of code
+jit: code cache full (code), wiped: 1100 blocks, 2100 links, 3100 maps, 10.5 MB of code
+jit: code cache full (blocks), wiped: 1200 blocks, 2200 links, 3200 maps, 11.0 MB of code
+sound: 8 dropouts of 5 ms in the last second; core 0 was at most 5 ms late
+sound: 2 dropouts of 5 ms in the last second; core 0 was at most 10 ms late
+sound: 8 dropouts of 5 ms in the last second; core 0 was at most 20 ms late
+hda: stall at 12.50 s: rip fffff8027180e5c0 cpl 0 halted 0 exit 3 irq 1 interp 100 flushes?
+hda: stall at 20.00 s: rip deadbeef00112233 cpl 3 halted 0 exit 2 irq 0 interp 200 flushes?
+hda: stall at 30.25 s: rip fffff8027180e5c0 cpl 0 halted 1 exit 4 irq 2 interp 300 flushes?
+jit: == core 0 at 20 s
+jit: 9000 blocks, 9999 x86 instructions, 900.0 KB of ARM code, 90.0 ms translating, 9 flushes, 9 renumberings, 9 blocks lost to writes, 9 found stale
+main: core 0: 100 exceptions, 10 instructions interpreted
+jit: 1000 blocks, 100 x86 instructions, 100.0 KB of ARM code, 10.0 ms translating, 1 flushes, 2 renumberings, 3 blocks lost to writes, 4 found stale
+jit: granule kills: 5 blocks on the written page, 6 on other pages; 7 writes to granules with no code; 8 hot translations
+jit: vm_miss gave up: walk 9, no block 10, second page 11, local full 12
+jit: vm_invlpg gave up: kernel far links 13, no ASID 14
+jit: find: 15 here, 16 from the store, 17 translated
+jit: translation churn: all wipes 18, flushes 19, dead re-translations 20, same pa other va 21
+jit: sh_lock: 22 calls, 23.0 ms waiting for the mutex; 24 code chunks reserved
+jit: EX_LINK exits by reason: linked 25, already linked 26, kernel local 27, branch too far 28, dead 29, no block 30, flushed 31
+jit: links made in the VM: near 32, far 33
+jit: guest #PF: delivered in the VM 34, host fallback 35
+jit: exits: link 36, jump miss 37, interpret 38, irq 39, fault 40, stage 2 41, io 42; MMIO in place 43, all 44; in the VM: pages mapped 45, jumps found 46, links made 47, address space switches 48 (49 records, 50 walks)
+main: core 1: 200 exceptions, 20 instructions interpreted
+jit: 2000 blocks, 200 x86 instructions, 200.0 KB of ARM code, 20.0 ms translating, 2 flushes, 4 renumberings, 6 blocks lost to writes, 8 found stale
+jit: granule kills: 10 blocks on the written page, 12 on other pages; 14 writes to granules with no code; 16 hot translations
+jit: vm_miss gave up: walk 18, no block 20, second page 22, local full 24
+jit: vm_invlpg gave up: kernel far links 26, no ASID 28
+jit: find: 30 here, 32 from the store, 34 translated
+jit: translation churn: all wipes 36, flushes 38, dead re-translations 40, same pa other va 42
+jit: sh_lock: 44 calls, 46.0 ms waiting for the mutex; 48 code chunks reserved
+jit: EX_LINK exits by reason: linked 50, already linked 52, kernel local 54, branch too far 56, dead 58, no block 60, flushed 62
+jit: links made in the VM: near 64, far 66
+jit: guest #PF: delivered in the VM 68, host fallback 70
+jit: exits: link 72, jump miss 74, interpret 76, irq 78, fault 80, stage 2 82, io 84; MMIO in place 86, all 88; in the VM: pages mapped 90, jumps found 92, links made 94, address space switches 96 (98 records, 100 walks)

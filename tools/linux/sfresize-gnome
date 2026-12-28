@@ -1,0 +1,137 @@
+#!/usr/bin/python3 -I
+# Resize the GNOME (mutter) desktop. Mutter has no wlr-randr support and cannot
+# add custom modes, so ask its DisplayConfig D-Bus API for the fixed modes the
+# bochs-drm driver lists and pick exactly W x H, else the largest one that fits.
+# Prints nothing on success; one line to stderr and exit 1 on any GLib.Error.
+import sys
+import time
+
+from gi.repository import Gio, GLib
+
+DEST = "org.gnome.Mutter.DisplayConfig"
+PATH = "/org/gnome/Mutter/DisplayConfig"
+# (u serial, a((ssss)a(siiddada{sv})a{sv}) monitors, a(iiduba(ssss)a{sv}) logical, a{sv})
+STATE = GLib.VariantType("(ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv})")
+# ApplyMonitorsConfig: (u serial, u method, a(iiduba(ssa{sv})) logical, a{sv} properties)
+APPLY = "(uua(iiduba(ssa{sv}))a{sv})"
+
+
+def fail(message):
+    print("sfresize-gnome: " + message, file=sys.stderr)
+    raise SystemExit(1)
+
+
+def flags(v):  # a{sv} -> {name: inner GLib.Variant}
+    out = {}
+    for i in range(v.n_children()):
+        entry = v.get_child_value(i)
+        out[entry.get_child_value(0).get_string()] = entry.get_child_value(1).get_variant()
+    return out
+
+
+def has_mode(state, want_w, want_h):
+    monitors = state.get_child_value(1)
+    for i in range(monitors.n_children()):
+        modes = monitors.get_child_value(i).get_child_value(1)
+        for j in range(modes.n_children()):
+            mode = modes.get_child_value(j)
+            if (mode.get_child_value(1).get_int32(), mode.get_child_value(2).get_int32()) == (want_w, want_h):
+                return True
+    return False
+
+
+def main():
+    if len(sys.argv) != 3:
+        print("usage: sfresize-gnome W H", file=sys.stderr)
+        return 2
+    try:
+        want_w = int(sys.argv[1])
+        want_h = int(sys.argv[2])
+    except ValueError:
+        print("sfresize-gnome: W and H must be integers", file=sys.stderr)
+        return 2
+    if not 0 < want_w <= 16384 or not 0 < want_h <= 16384:
+        print("sfresize-gnome: W and H must be positive and at most 16384", file=sys.stderr)
+        return 2
+
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        # The agent has just asked the desktop to reread the display, whose EDID now lists W x H; give mutter up to
+        # 2 s to show that mode before settling for the largest one that fits.
+        for attempt in range(11):
+            state = bus.call_sync(DEST, PATH, DEST, "GetCurrentState", None, STATE,
+                                  Gio.DBusCallFlags.NONE, 3000, None)
+            if (has_mode(state, want_w, want_h) or attempt == 10
+                    or not (320 <= want_w <= 4095 and 200 <= want_h <= 4095)):
+                break
+            time.sleep(0.2)
+        serial = state.get_child_value(0).get_uint32()
+        monitors = state.get_child_value(1)
+        logicals = state.get_child_value(2)
+
+        # First logical monitor that has a monitor; its first monitor spec.
+        logical = None
+        for i in range(logicals.n_children()):
+            if logicals.get_child_value(i).get_child_value(5).n_children():
+                logical = logicals.get_child_value(i)
+                break
+        if logical is None:
+            fail("no logical monitor has a monitor")
+        connector = logical.get_child_value(5).get_child_value(0).get_child_value(0).get_string()
+        scale = logical.get_child_value(2).get_double()
+        transform = logical.get_child_value(3).get_uint32()
+
+        monitor = None
+        for i in range(monitors.n_children()):
+            m = monitors.get_child_value(i)
+            if m.get_child_value(0).get_child_value(0).get_string() == connector:
+                monitor = m
+                break
+        if monitor is None:
+            fail("no monitor for connector " + connector)
+
+        # Exact W x H at the highest refresh, else the largest area that fits.
+        exact = None  # (refresh, mode)
+        fitting = None  # (area, refresh, mode)
+        modes = monitor.get_child_value(1)
+        for i in range(modes.n_children()):
+            mode = modes.get_child_value(i)
+            w = mode.get_child_value(1).get_int32()
+            h = mode.get_child_value(2).get_int32()
+            refresh = mode.get_child_value(3).get_double()
+            if (w, h) == (want_w, want_h):
+                if exact is None or refresh > exact[0]:
+                    exact = (refresh, mode)
+            elif w <= want_w and h <= want_h:
+                area = w * h
+                if fitting is None or area > fitting[0] or (
+                        area == fitting[0] and refresh > fitting[1]):
+                    fitting = (area, refresh, mode)
+        chosen = exact[1] if exact else fitting[2] if fitting else None
+        if chosen is None:
+            fail("no mode fits %dx%d" % (want_w, want_h))
+
+        props = flags(chosen.get_child_value(6))
+        current = props.get("is-current")
+        if current is not None and current.get_type_string() == "b" and current.get_boolean():
+            return 0
+
+        # Keep the current scale only if the chosen mode supports it.
+        supported = chosen.get_child_value(5)
+        if not any(supported.get_child_value(i).get_double() == scale
+                   for i in range(supported.n_children())):
+            scale = 1.0
+
+        mode_id = chosen.get_child_value(0).get_string()
+        params = GLib.Variant(APPLY, (serial, 1,
+                                      [(0, 0, scale, transform, True,
+                                        [(connector, mode_id, {})])], {}))
+        bus.call_sync(DEST, PATH, DEST, "ApplyMonitorsConfig", params, None,
+                      Gio.DBusCallFlags.NONE, 3000, None)
+        return 0
+    except GLib.Error as e:
+        fail(e.message)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

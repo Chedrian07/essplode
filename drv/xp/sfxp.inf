@@ -1,0 +1,53 @@
+; The display driver for Windows XP x64 (sfxp.c). It has no signature: XP asks once whether to go on.
+[Version]
+Signature="$WINDOWS NT$"
+Class=Display
+ClassGUID={4D36E968-E325-11CE-BFC1-08002BE10318}
+Provider=%SF%
+DriverVer=12/23/2026,1.0.0.2
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+sfxp.sys=1
+
+[Manufacturer]
+%SF%=Models,NTamd64
+
+[Models]
+
+[Models.NTamd64]
+%Dev%=Inst,PCI\VEN_1234&DEV_1111
+
+[Inst]
+CopyFiles=Files
+
+[Files]
+sfxp.sys
+
+[Inst.SoftwareSettings]
+AddReg=Settings
+
+; Windows' own framebuf.dll does the drawing
+[Settings]
+HKR,,InstalledDisplayDrivers,0x10000,framebuf
+HKR,,VgaCompatible,0x10001,0
+
+[Inst.Services]
+AddService=sfxp,2,Service
+
+[Service]
+ServiceType=1
+StartType=1
+ErrorControl=0
+LoadOrderGroup=Video
+ServiceBinary=%12%\sfxp.sys
+
+[Strings]
+SF="Superfast"
+Dev="Superfast Display"
+Disk="Superfast display driver"

@@ -1,0 +1,16 @@
+[Unit]
+Description=Superfast guest tools
+After=systemd-modules-load.service
+Conflicts=serial-getty@ttyS1.service
+
+[Service]
+EnvironmentFile=/etc/sfagent.conf
+ExecStart=/usr/local/libexec/sfagent ${DESKTOP_USER}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_SYS_TIME CAP_DAC_OVERRIDE
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

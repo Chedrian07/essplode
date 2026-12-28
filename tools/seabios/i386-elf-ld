@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+# lld takes ". = X" inside an output section as an address, GNU ld as an offset in it: scripts are rewritten.
+import os,re,sys
+a=sys.argv[1:]
+if '-T' in a:
+    i=a.index('-T')+1; s=open(a[i]).read(); out=''; start=None
+    for l in s.split('\n'):
+        m=re.match(r'\s*(\.\S+)\s+(\S+)\s*:\s*\{',l)
+        if m: start=m[2]
+        elif start and l.strip().startswith('}'): start=None
+        elif start and re.match(r'\s*\. = ',l): l=re.sub(r'\. = (.*?)\s*;',lambda q:f'. = {start} + ({q[1]}) ;',l)
+        out+=l+'\n'
+    # lld lays the file out in script order, so one-line sections go in address order
+    ls=out.split('\n'); one=re.compile(r'\s*\S+ (0x[0-9a-f]+) : \{.*\}\s*$')
+    at=[k for k,l in enumerate(ls) if one.match(l)]
+    for k,l in zip(at,sorted((ls[k] for k in at),key=lambda l:int(one.match(l)[1],16))): ls[k]=l
+    out='\n'.join(ls)
+    p=a[i]+'.lld'; open(p,'w').write(out); a[i]=p
+if '-m' not in a and '-melf_i386' not in a: a=['-m','elf_i386']+a
+os.execvp('ld.lld',['ld.lld']+a)

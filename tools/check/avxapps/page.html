@@ -1,0 +1,63 @@
+<!doctype html><meta charset=utf-8><title>AVX programs</title><body style="background:#222;color:#eee;font:16px sans-serif">
+<video id=v muted style="width:640px"></video><canvas id=c width=320 height=180></canvas><pre id=o></pre>
+<script>
+// Work that a browser does with AVX2 when the processor has it. Each line goes to the server: NAME HASH MS [64 brightness values].
+const who = new URLSearchParams(location.search).get('who') || 'browser', V = document.getElementById('v'), C = document.getElementById('c');
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const hash = async b => hex(await crypto.subtle.digest('SHA-256', b)).slice(0, 16);
+async function say(s) { document.getElementById('o').textContent += s + '\n'; await fetch('/r', { method: 'POST', body: who + '-' + s }); }
+async function run(name, f) {
+    const t = performance.now(); let r;
+    try { r = await Promise.race([f(), new Promise((_, no) => setTimeout(() => no(new Error('too slow')), 120000))]); }
+    catch (e) { return say(name + ' error 0 ' + String(e.message || e).replace(/\s+/g, '_').slice(0, 80)); }
+    const ms = Math.round(performance.now() - t);
+    await say(name + ' ' + (typeof r == 'string' ? r + ' ' + ms : await hash(r[0]) + ' ' + ms + ' ' + r[1]));
+}
+// The picture on the canvas: its bytes, and the mean brightness of 8 by 8 fields for a picture that differs a little.
+function picture(g) {
+    const w = g.canvas.width, h = g.canvas.height, d = g.getImageData(0, 0, w, h).data, s = new Float64Array(64), n = new Float64Array(64);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * 8 / h | 0) * 8 + (x * 8 / w | 0), i = (y * w + x) * 4; s[k] += d[i] + d[i + 1] + d[i + 2]; n[k] += 3; }
+    return [d, [...s].map((v, i) => Math.round(v / n[i]).toString(16).padStart(2, '0')).join('')];
+}
+const once = (e, n) => new Promise((ok, no) => { e.addEventListener(n, ok, { once: true }); e.addEventListener('error', () => no(new Error('cannot play')), { once: true }); });
+const noise = n => { const a = new Uint8Array(n); let x = 12345; for (let i = 0; i < n; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; a[i] = x >>> 16; } return a; };
+const seeded = s => () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
+(async () => {
+    const g = C.getContext('2d', { willReadFrequently: true });
+    await run('js-double', async () => { // the JavaScript compiler's own floating point
+        const r = seeded(3), n = 1 << 14, re = new Float64Array(n), im = new Float64Array(n); for (let i = 0; i < n; i++) re[i] = r() - .5;
+        for (let k = 0; k < 40; k++) for (let s = n / 2; s >= 1; s >>= 1) for (let b = 0; b < n; b += 2 * s) for (let i = b; i < b + s; i++) {
+            const c = 1 - (i - b) / s, d = Math.sqrt(1 - c * c * .99), x = re[i] - re[i + s], y = im[i] - im[i + s];
+            re[i] = (re[i] + re[i + s]) * .7; im[i] = (im[i] + im[i + s]) * .7; re[i + s] = (x * c - y * d) * .7; im[i + s] = (x * d + y * c) * .7; }
+        return await hash(re) + (await hash(im));
+    });
+    await run('js-integer', async () => { const a = new Int32Array(1 << 20); let h = 1; for (let k = 0; k < 60; k++) for (let i = 0; i < a.length; i++) { h = Math.imul(h ^ i, 0x01000193); a[i] = (a[i] + (h >>> 7)) ^ k; } return hash(a); });
+    const wasm = await WebAssembly.instantiate(await (await fetch('/kernel.wasm')).arrayBuffer(), {}).catch(() => 0);
+    if (wasm) for (const [n, k] of [['matrix', 100], ['pixels', 200]]) await run('wasm-' + n, async () => (wasm.instance.exports[n](k) >>> 0).toString(16));
+    else await say('wasm error 0 cannot load');
+    const data = noise(8 << 20), iv = new Uint8Array(16);
+    await run('crypto-sha', async () => { let s = ''; for (const a of ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512']) s += hex(await crypto.subtle.digest(a, data)).slice(0, 8); return s; });
+    await run('crypto-aes', async () => { let s = ''; for (const a of ['AES-GCM', 'AES-CBC', 'AES-CTR']) { const k = await crypto.subtle.importKey('raw', data.slice(0, 32), a, false, ['encrypt', 'decrypt']), p = { name: a, iv, counter: iv, length: 64 }, e = await crypto.subtle.encrypt(p, k, data); s += (await hash(e)).slice(0, 8); if (await hash(await crypto.subtle.decrypt(p, k, e)) != await hash(data)) s += 'BAD'; } return s; });
+    await run('draw', async () => { // the browser's drawing library
+        const r = seeded(5); g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 180);
+        for (let i = 0; i < 400; i++) { const l = g.createRadialGradient(r() * 320, r() * 180, 2, r() * 320, r() * 180, 90); l.addColorStop(0, `rgba(${r() * 255 | 0},${r() * 255 | 0},${r() * 255 | 0},.7)`); l.addColorStop(1, 'rgba(0,0,80,0)'); g.fillStyle = l; g.globalCompositeOperation = ['source-over', 'multiply', 'screen', 'overlay'][i & 3]; g.fillRect(r() * 200, r() * 100, 160, 90); }
+        g.globalCompositeOperation = 'source-over'; g.filter = 'blur(3px)'; g.drawImage(C, 10, 10, 200, 120); g.filter = 'none'; g.drawImage(C, 0, 0, 320, 180, 60, 40, 111, 77); return picture(g); });
+    for (const t of ['png', 'jpeg', 'webp']) await run('image-' + t, async () => { const b = await new Promise(ok => C.toBlob(ok, 'image/' + t, .8)), i = await createImageBitmap(b); g.drawImage(i, 0, 0); return picture(g); });
+    await run('audio', async () => { // filters, a convolution and Opus; rounded, because the last bits may differ
+        const x = new OfflineAudioContext(2, 48000 * 4, 48000), r = seeded(8), s = x.createBufferSource(), b = await x.decodeAudioData(await (await fetch('/sound.opus')).arrayBuffer());
+        const ir = x.createBuffer(2, 24000, 48000); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < 24000; i++) d[i] = (r() - .5) * Math.pow(1 - i / 24000, 3); }
+        const v = x.createConvolver(), q = x.createBiquadFilter(); v.buffer = ir; q.frequency.value = 900; s.buffer = b; s.connect(q).connect(v).connect(x.destination); s.connect(x.destination); s.start();
+        const o = (await x.startRendering()).getChannelData(0), p = new Float64Array(64); for (let i = 0; i < o.length; i++) p[i * 64 / o.length | 0] += o[i] * o[i];
+        return [new Float32Array(o), [...p].map(e => Math.min(255, Math.round(Math.sqrt(e * 64 / o.length) * 500)).toString(16).padStart(2, '0')).join('')]; });
+    for (const f of ['vp9.webm', 'vp9-10.webm', 'av1.webm', 'av1-10.webm', 'h264.mp4']) {
+        const n = f.split('.')[0]; let url;
+        await run(n + '-open', async () => { url = URL.createObjectURL(await (await fetch('/' + f)).blob()); const w = once(V, 'loadeddata'); V.src = url; await w; return V.videoWidth + 'x' + V.videoHeight; });
+        if (V.error || V.readyState < 2) continue;
+        for (const t of [.51, 2.02, 4.53, 7.04]) await run(n + '-at-' + t, async () => { const w = once(V, 'seeked'); V.currentTime = t; await w; g.drawImage(V, 0, 0, 320, 180); return picture(g); });
+        await run(n + '-play', async () => { if (V.currentTime) { const z = once(V, 'seeked'); V.currentTime = 0; await z; } const q0 = V.getVideoPlaybackQuality().droppedVideoFrames, w = once(V, 'ended'); await V.play(); await w; const q = V.getVideoPlaybackQuality(); return 'dropped-' + (q.droppedVideoFrames - q0); });
+        URL.revokeObjectURL(url);
+    }
+    await say('end 0 0');
+    document.title = 'AVX programs: done';
+})();
+</script>

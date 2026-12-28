@@ -1,0 +1,4 @@
+# base size name (hex, as mods.ps1 prints them)
+140000000 10000 app.exe
+7ffb10000000 200000 ntdll.dll
+7ffb20000000 100000 kernel32.dll

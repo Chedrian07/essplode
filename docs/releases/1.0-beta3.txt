@@ -1,0 +1,6 @@
+- The mouse and keyboard no longer stay locked to the window after you sign in. The window lets go of them once the guest tools have started.
+- Install Guest Tools is in the Devices menu of a running machine, and the main window has buttons for it, for inserting a disc and for Show in Finder.
+- 3D is faster and more correct in Windows, above all for older 32-bit programs and games. For the new graphics driver, choose Install Guest Tools again in Windows 7, Vista, 10 and 11.
+- Some older Windows installers that crashed now work.
+- Choosing a file that is not a disc image says so, instead of putting it in the drive.
+- The Dock icon of a running machine shows the machine's name.

@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+# gcc for i386 ELF out of two tools: mingw's gcc makes assembly, which becomes ELF through clang's assembler.
+import os,re,subprocess,sys
+G='i686-w64-mingw32-gcc'
+L=os.environ.get('LLVM','/opt/homebrew/opt/llvm/bin')+'/'
+# -mno-align-double: 64-bit members align to 4 as on ELF; mingw's 8 makes an E820 entry 24 bytes, and the BIOS then refuses the usual 20
+X=['-fno-leading-underscore','-mno-ms-bitfields','-mno-align-double','-mno-stack-arg-probe','-fno-asynchronous-unwind-tables','-fno-unwind-tables','-fno-exceptions','-g0','-fno-ident']
+def elf(s):
+    out=[]; ro=False; n_=0
+    L_=s.split('\n')
+    for i_,l in enumerate(L_):
+        if '.ascii' not in l: l=re.sub(r'(?<![\w.])L(C?\d+)\b',r'.L\1',l)
+        t=l.strip()
+        if t=='call\t__main': continue
+        if ro and re.match(r'\.L\w+:',t): n_+=1; out.append(f'\t.section .rodata.str1.1.k{n_},"a",@progbits\n\t.p2align 2')
+        if t.startswith(('.text','.section','.data','.bss')): ro=False
+        if t in ('/APP','/NO_APP'): continue
+        if t.startswith(('.def\t','.def ','.linkonce','.scl','.endef','.ident')) : continue
+        if t=='.data' and i_+2<len(L_) and re.match(r'\.?LC\d+:',L_[i_+2].strip()) or t=='.section .rdata,"dr"' or t=='.rdata': ro=True; n_+=1; out.append(f'\t.section .rodata.str1.1.k{n_},"a",@progbits'); continue
+        m=re.match(r'\.section\s+([^,]+)(?:,\s*"([^"]*)")?(.*)$',t)
+        if m:
+            n=m[1].replace('$','.').replace('.rdata','.rodata')
+            f=m[2] or ''
+            if n.startswith('.text'): a='ax'
+            elif 'x' in f: a='ax'
+            elif 'w' in f or 'b' in f or n.startswith(('.data','.bss')): a='aw'
+            else: a='a'
+            k='nobits' if n.startswith('.bss') else 'progbits'
+            out.append(f'\t.section {n},"{a}",@{k}'); continue
+        m=re.match(r'\.(l?comm)\s+(\S+),\s*(\d+)(?:,\s*(\d+))?',t)
+        if m and m[1]=='comm' and m[4]: # PE: log2 alignment
+            out.append(f'\t.comm {m[2]},{m[3]},{1<<int(m[4])}'); continue
+        out.append(l)
+    return '\n'.join(out)
+a=[x for x in sys.argv[1:] if x!='-g']
+if '-S' in a or '-E' in a:
+    sys.exit(subprocess.call([G]+X+a))
+o=a[a.index('-o')+1] if '-o' in a else 'a.out'
+src=[x for x in a if x.endswith(('.c','.S','.s')) and not x.startswith('-')]
+if '-c' not in a:
+    objs=[x for x in a if x.endswith('.o') and x!=o]
+    sys.exit(subprocess.call(['ld.lld','-m','elf_i386','-e','main',*objs,'-o',o]))
+s=src[0]; asm=o+'.gen.s'
+fl=[x for i,x in enumerate(a) if x not in('-c',s,'-o') and not(i and a[i-1]=='-o')]
+if s.endswith('.c'):
+    r=subprocess.call([G]+X+fl+['-S',s,'-o',asm])
+    if r: sys.exit(r)
+    open(asm+'2','w').write(elf(open(asm).read()))
+else:
+    r=subprocess.call([G]+X+[f for f in fl if not f.startswith('-Wa')]+['-E','-MT',o,s,'-o',asm])
+    if r: sys.exit(r)
+    open(asm+'2','w').write(re.sub(r'(\.section \.fixedaddr\.\\?\w+)',r'\1,"ax"',open(asm).read()))
+sys.exit(subprocess.call([L+'clang','--target=i386-unknown-none-elf','-march=i386','-Wno-unused-command-line-argument','-x','assembler','-c',asm+'2','-o',o]))

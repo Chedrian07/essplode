@@ -1,0 +1,2 @@
+- Cumpute updates itself: it looks for a new version once a day and asks before it installs one. An update waits until your machines are off.
+- A new Haiku machine starts after it is installed. Nothing has to be partitioned or formatted by hand.

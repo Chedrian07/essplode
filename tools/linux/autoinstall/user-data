@@ -1,0 +1,24 @@
+#cloud-config
+# Unattended Ubuntu Desktop install template for Superfast / Cumpute (CIDATA volume; see README.md here).
+# Cumpute fills in the user, real name, host name, time zone and password hash (the @NAME@ fields below) when building
+# cidata.iso. Without a chosen password the hash is random and unknowable: the desktop still signs in by itself.
+autoinstall:
+  version: 1
+  interactive-sections: []
+  locale: en_US.UTF-8
+  keyboard: {layout: us}
+  timezone: @TZ@
+  identity:
+    hostname: "@HOST@"
+    realname: @REALNAME@
+    username: "@USER@"
+    password: '@PASSWORD_HASH@'
+  storage:
+    layout: {name: direct}
+  packages: [build-essential, linux-libc-dev, xclip, x11-xserver-utils, xcvt, wl-clipboard, davfs2]
+  late-commands:
+    - mkdir -p /target/opt/sftools && cp -r /sfcidata/tools/. /target/opt/sftools/ || (mkdir -p /mnt/cid && mount -o ro /dev/disk/by-label/CIDATA /mnt/cid && cp -r /mnt/cid/tools/. /target/opt/sftools/)
+    - curtin in-target -- sh -c 'cd /opt/sftools && sh ./install.sh @USER@; true'
+    - mkdir -p /target/etc/gdm3 && printf '[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=@USER@\n' > /target/etc/gdm3/custom.conf
+    - echo '@USER@ ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/@USER@ && chmod 440 /target/etc/sudoers.d/@USER@
+  shutdown: poweroff

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Optional launcher for ~/config/settings/boot/launch/sfagent.
+# Prefer symlinking the sfagent binary directly (see build.sh --install),
+# which lets Haiku's UserBootscript run it with /bin/open.
+# Note: addattr -t string BEOS:TYPE application/x-vnd.Be-shellscript if copying this file.
+exec "$HOME/config/non-packaged/bin/sfagent" "$@"

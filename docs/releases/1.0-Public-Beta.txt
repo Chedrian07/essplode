@@ -1,0 +1,2 @@
+- This is the first public beta of Cumpute. After fourteen numbered betas it has a proper name; your machines run exactly as they do in 1.0-beta14.
+- Cumpute is open source now, under the GNU General Public License, version 3. The source is at https://github.com/cumlimited/cumpute, and the license comes with the app.

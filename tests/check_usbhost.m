@@ -1,0 +1,130 @@
+// Exercise the real worker and completion queue without opening any services.
+#import "../src/usbhost.m"
+#include <assert.h>
+
+static int kicks, aborts, destroyed;
+void pc_kick(void) { kicks++; }
+static IOUSBHostCompletionHandler saved;
+static NSMutableData *buffer;
+@interface Fixture : NSObject
+@end
+@implementation Fixture
+- (BOOL)enqueueIORequestWithData:(NSMutableData *)data completionTimeout:(NSTimeInterval)t
+                          error:(NSError **)error completionHandler:(IOUSBHostCompletionHandler)cb {
+    assert(t == 0);
+    saved = cb;
+    buffer = data;
+    return YES;
+}
+- (BOOL)enqueueDeviceRequest:(IOUSBDeviceRequest)req data:(NSMutableData *)data
+          completionTimeout:(NSTimeInterval)t error:(NSError **)error completionHandler:(IOUSBHostCompletionHandler)cb {
+    assert(req.bRequest == 6 && req.wLength == 8 && t == 5);
+    memcpy(data.mutableBytes, "abcd", 4);
+    cb(kIOReturnUnderrun, 4);
+    return YES;
+}
+- (BOOL)abortWithOption:(IOUSBHostAbortOption)option error:(NSError **)error {
+    aborts++;
+    return YES;
+}
+- (void)destroy { destroyed++; }
+@end
+@interface Interface : Fixture
+@property unsigned address;
+@end
+@implementation Interface
+- (IOUSBHostPipe *)copyPipeWithAddress:(NSUInteger)a error:(NSError **)error {
+    return a == self.address ? (id)[Fixture new] : nil;
+}
+- (BOOL)selectAlternateSetting:(NSUInteger)value error:(NSError **)error { return YES; }
+@end
+
+static void drain(void) { dispatch_sync(worker, ^{}); }
+static UsbRequest *job(int address) {
+    UsbRequest *r = calloc(1, sizeof *r + 8);
+    r->length = 8;
+    r->connection = usb_connection();
+    r->address = address;
+    r->interrupt = !!address;
+    r->in = 1;
+    if (!address) memcpy(r->setup, (uint8_t[]){128, 6, 0, 1, 0, 0, 8, 0}, 8);
+    usb_submit(r);
+    drain();
+    return r;
+}
+int main(void) {
+    @autoreleasepool {
+        unsigned v;
+        assert(hex("0x1234", &v, 4) && v == 0x1234 && hex("abCD0000", &v, 8) && v == 0xabcd0000);
+        assert(!hex("-1", &v, 8) && !hex("", &v, 4) && !hex("10000", &v, 4));
+        setenv("XHCI", "1", 1);
+        usb_control("detach 00000000"); // initializes the worker without enumerating
+        dispatch_sync(worker, ^{
+            device = (id)[Fixture new];
+            pipes[0x81] = (id)[Fixture new];
+            connection = 0x101;
+            location = 0x12345678;
+        });
+        UsbRequest *r = job(0);
+        drain();
+        assert(usb_take() == r && r->code == 1 && r->actual == 4 && !memcmp(r->data, "abcd", 4));
+        free(r);
+        r = job(0x81);
+        assert(!usb_take());
+        IOUSBHostCompletionHandler late = saved;
+        usb_cancel(r);
+        drain();
+        assert(usb_take() == r && r->code == 4 && aborts == 1);
+        free(r);
+        r = job(0x81);
+        late(kIOReturnSuccess, 8);
+        drain();
+        assert(!usb_take());
+        memcpy(buffer.mutableBytes, "ok", 2);
+        saved(kIOReturnSuccess, 2);
+        drain();
+        assert(usb_take() == r && r->code == 1 && r->actual == 2 && !memcmp(r->data, "ok", 2));
+        free(r);
+        r = job(0x81);
+        saved(kUSBHostReturnPipeStalled, 0);
+        drain();
+        assert(usb_take() == r && r->code == 6);
+        free(r);
+        // Another interface changes its alternate setting: this one's read goes on.
+        dispatch_sync(worker, ^{
+            Interface *one = [Interface new], *two = [Interface new];
+            one.address = 0x81, two.address = 0x82;
+            interfaces = [@{@0: one, @1: two} mutableCopy];
+            pipes[0x81] = nil;
+        });
+        r = job(0x81);
+        UsbRequest *set = calloc(1, sizeof *set);
+        set->connection = usb_connection();
+        memcpy(set->setup, (uint8_t[]){1, 11, 1, 0, 1, 0, 0, 0}, 8);
+        usb_submit(set);
+        drain();
+        assert(usb_take() == set && set->code == 1 && !usb_take() && aborts == 1);
+        free(set);
+        // Its own interface does end it.
+        set = calloc(1, sizeof *set);
+        set->connection = usb_connection();
+        memcpy(set->setup, (uint8_t[]){1, 11, 1, 0, 0, 0, 0, 0}, 8);
+        usb_submit(set);
+        drain();
+        assert(usb_take() == r && r->code == 4 && aborts == 2);
+        assert(usb_take() == set && set->code == 1);
+        free(set), free(r);
+        dispatch_sync(worker, ^{ interfaces = nil, pipes[0x81] = (id)[Fixture new]; });
+        r = job(0x81);
+        usb_control("detach 12345679");
+        assert(usb_connection() && !destroyed);
+        usb_control("detach 12345678");
+        assert(!usb_connection() && destroyed == 1 && aborts == 3);
+        assert(usb_take() == r && r->code == 4);
+        free(r);
+        saved(kIOReturnAborted, 0);
+        drain();
+        assert(!usb_take() && kicks == 9);
+    }
+    puts("USB host worker OK");
+}

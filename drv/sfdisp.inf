@@ -1,0 +1,52 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=Display
+ClassGuid={4d36e968-e325-11ce-bfc1-08002be10318}
+Provider=%SF%
+DriverVer=12/17/2026,1.0.0.1
+CatalogFile=sfdisp.cat
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir=13
+
+[SourceDisksNames]
+1=%SF%
+
+[SourceDisksFiles]
+sfdisp.sys=1
+
+[Manufacturer]
+%SF%=Models,NTamd64.10.0...16299
+
+[Models.NTamd64.10.0...16299]
+%Dev%=Inst,PCI\VEN_1234&DEV_1111
+
+[Inst]
+FeatureScore=F8
+CopyFiles=Files
+
+[Files]
+sfdisp.sys,,,2
+
+[Inst.Services]
+AddService=sfdisp,2,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=0
+LoadOrderGroup=Video
+ServiceBinary=%13%\sfdisp.sys
+
+[Inst.HW]
+AddReg=Msi
+
+[Msi]
+HKR,"Interrupt Management",,0x10
+HKR,"Interrupt Management\MessageSignaledInterruptProperties",,0x10
+HKR,"Interrupt Management\MessageSignaledInterruptProperties",MSISupported,0x10001,1
+
+[Strings]
+SF="Superfast"
+Dev="Superfast Display"

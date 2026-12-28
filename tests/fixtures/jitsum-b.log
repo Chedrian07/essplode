@@ -1,0 +1,16 @@
+jit: code cache full (blocks), wiped: 2000 blocks, 4000 links, 6000 maps, 20.0 MB of code
+jit: code cache full (links), wiped: 2100 blocks, 4100 links, 6100 maps, 20.5 MB of code
+sound: 9 dropouts of 5 ms in the last second; core 0 was at most 40 ms late
+hda: stall at 10.00 s: rip aaaaaaaaaaaaaaaa cpl 0 halted 0 exit 1 irq 0 interp 50 flushes?
+hda: stall at 15.00 s: rip bbbbbbbbbbbbbbbb cpl 0 halted 0 exit 2 irq 0 interp 60 flushes?
+jit: 1000 blocks, 100 x86 instructions, 100.0 KB of ARM code, 10.0 ms translating, 1 flushes, 2 renumberings, 3 blocks lost to writes, 4 found stale
+jit: granule kills: 5 blocks on the written page, 6 on other pages; 7 writes to granules with no code; 8 hot translations
+jit: vm_miss gave up: walk 9, no block 10, second page 11, local full 12
+jit: vm_invlpg gave up: kernel far links 13, no ASID 14
+jit: find: 15 here, 16 from the store, 17 translated
+jit: translation churn: all wipes 18, flushes 19, dead re-translations 20, same pa other va 21
+jit: sh_lock: 22 calls, 23.0 ms waiting for the mutex; 24 code chunks reserved
+jit: EX_LINK exits by reason: linked 25, already linked 26, kernel local 27, branch too far 28, dead 29, no block 30, flushed 31
+jit: links made in the VM: near 32, far 33
+jit: guest #PF: delivered in the VM 34, host fallback 35
+jit: exits: link 36, jump miss 37, interpret 38, irq 39, fault 40, stage 2 41, io 42; MMIO in place 43, all 44; in the VM: pages mapped 45, jumps found 46, links made 47, address space switches 48 (49 records, 50 walks)

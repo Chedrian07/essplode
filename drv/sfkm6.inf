@@ -1,0 +1,75 @@
+; Superfast Graphics for Windows Vista SP1 and later, 64-bit (WDDM 1.0). The same driver as sfkm.inf, built with VISTA=1 build7.sh (SF_VISTA).
+; Vista has no driver store folder (DIRID 13): the files go to System32\drivers, System32 and SysWOW64.
+[Version]
+Signature="$WINDOWS NT$"
+Class=Display
+ClassGuid={4d36e968-e325-11ce-bfc1-08002be10318}
+Provider=%SF%
+DriverVer=12/27/2026,2.0.0.9
+CatalogFile=sfkm6.cat
+
+[DestinationDirs]
+DefaultDestDir=11
+Sys=12
+Wow=10,SysWOW64
+
+[SourceDisksNames]
+1=%SF%
+
+[SourceDisksFiles]
+sfkm6.sys=1
+sfum6.dll=1
+sfum632.dll=1
+
+[Manufacturer]
+%SF%=Models,NTamd64.6.0
+
+[Models.NTamd64.6.0]
+%Dev%=Inst,PCI\VEN_1234&DEV_1111
+
+[Inst]
+FeatureScore=F8
+CopyFiles=Sys,Files,Wow
+AddReg=User
+
+[User]
+HKR,,UserModeDriverName,0x00010000,sfum6.dll,sfum6.dll,sfum6.dll
+HKR,,UserModeDriverNameWow,0x00010000,sfum632.dll,sfum632.dll,sfum632.dll
+HKR,,InstalledDisplayDrivers,0x00010000,sfum6
+HKR,,VgaCompatible,0x10001,0
+HKR,,HardwareInformation.AdapterString,,"Superfast Graphics"
+HKR,,HardwareInformation.ChipType,,"Superfast"
+HKR,,HardwareInformation.DacType,,"Integrated"
+HKR,,HardwareInformation.BiosString,,"Superfast"
+HKR,,HardwareInformation.MemorySize,0x00010001,0x40000000
+
+[Sys]
+sfkm6.sys,,,2
+
+[Files]
+sfum6.dll,,,2
+
+[Wow]
+sfum632.dll,,,2
+
+[Inst.Services]
+AddService=sfkm6,2,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=0
+LoadOrderGroup=Video
+ServiceBinary=%12%\sfkm6.sys
+
+[Inst.HW]
+AddReg=Msi
+
+[Msi]
+HKR,"Interrupt Management",,0x10
+HKR,"Interrupt Management\MessageSignaledInterruptProperties",,0x10
+HKR,"Interrupt Management\MessageSignaledInterruptProperties",MSISupported,0x10001,1
+
+[Strings]
+SF="Superfast"
+Dev="Superfast Graphics"

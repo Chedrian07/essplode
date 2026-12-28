@@ -1,0 +1,5 @@
+/* Resource definitions for Superfast Haiku guest agent (sfagent).
+ * B_SINGLE_LAUNCH = 0x0, B_BACKGROUND_APP = 0x4 (from os/app/Roster.h).
+ */
+resource app_signature "application/x-vnd.Superfast-sfagent";
+resource app_flags 0x4;
