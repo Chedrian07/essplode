@@ -1,5 +1,0 @@
-- Cumpute's window comes back after you close it: click the Dock icon, open Cumpute again, or choose Window > Show Cumpute Window.
-- Machines use less of your Mac's memory: about 740 MB less for Windows 11 with 4 GB.
-- New setting "Use less memory" (a machine's settings, General) for Macs with little memory. It saves about 1 GB more; programs can start more slowly. Off by default.
-- Linux: starting programs no longer gets slower the longer a machine runs.
-- 3D: scenes with a lot of fine detail (Direct3D 11 tessellation) run about 15% faster in Windows 10 and 11.

@@ -1,6 +1,0 @@
-- Suspending a machine that has extra disks now keeps them working. Before, the machine could no longer read them after it resumed.
-- Fixed three rare cases where files could be saved in the wrong order, or a disk error could go unnoticed.
-- Fixed a rare case that could make a machine freeze.
-- A suspended machine now also resumes properly after the Mac was restarted. Before, it could stay frozen.
-- Copying many small files, or anything else that opens many short connections, no longer makes new connections fail for a while.
-- Linux: text you copy again after a picture or files reaches the Mac again. For this one, open Install Guest Tools in the machine once more.

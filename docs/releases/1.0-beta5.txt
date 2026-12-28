@@ -1,3 +1,0 @@
-- Sound in Windows no longer plays slowly or choppily while programs like osu! are open.
-- Sound, mouse and the rest of a machine no longer stop for a moment each time Windows saves something to disk. Files are saved just as safely.
-- Activity Monitor shows how much memory a machine really uses. macOS counted part of it twice before.

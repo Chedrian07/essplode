@@ -1,2 +1,0 @@
-- Creating a Windows machine works in a downloaded copy of Cumpute, and so does installing Ubuntu and Fedora automatically. The files this needs were missing from 1.0-beta.
-- Choose Superfast Folder… is gone from the menu, because nothing needs that folder any more. Library… now shows where your machines are kept.

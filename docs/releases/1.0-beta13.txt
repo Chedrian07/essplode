@@ -1,3 +1,0 @@
-- Games no longer lose their picture after a few minutes. In some 3D games the background turned black after 6 to 8 minutes, and their memory kept growing; the new graphics driver fixes both. To get it, use Install Guest Tools once more in each Windows machine.
-- The microphone works in Haiku. Turn on Microphone in the machine's settings, then run install.sh from the Guest Tools disc again. While Haiku runs with it on, your Mac's microphone stays on.
-- If Cumpute is closed and opened again while a system is being installed, it now notices when the setup is done, so the next start opens the machine in its own window and no longer attaches the installer disc.

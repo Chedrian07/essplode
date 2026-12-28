@@ -1,5 +1,0 @@
-- Cumpute runs on Macs with an M1 or M2 now. This is new and still being tested: the emulator passes its own tests on both, but nobody has tried whole systems there yet, and nobody has tried an M3 at all. Programs that calculate a lot can run slower on these Macs. On an M4 nothing changes.
-- A rare mistake in copying memory is fixed. When a program moved data by just a few bytes and was interrupted at the wrong moment, some of the bytes could come out wrong. All earlier versions had this, so please update.
-- Copying memory is a little faster on the M4 and should be many times faster on the M1.
-- Cumpute now asks for macOS 27.2 or later. Earlier versions of Cumpute offered themselves to older systems, where machines could not start.
-- New: Help > Report a Problem writes an email to us with the versions of Cumpute and macOS and your Mac's model filled in. Nothing is sent until you send it.

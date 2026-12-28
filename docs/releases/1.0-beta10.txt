@@ -1,1 +1,0 @@
-- The View menu of a machine no longer has Show Tab Bar, which had nothing to show.

@@ -1,8 +1,0 @@
-- Programs that use older floating-point maths (x87), including some 3D games, run faster.
-- If the Mac's disk is full, the machine is now told that saving failed. Fixed several rare mistakes in the order of disk writes.
-- USB: a device that is unplugged and plugged in again quickly, or while the machine is suspended, is now noticed properly.
-- Sound: a deeper buffer for speakers that take sound in large pieces, such as some AirPlay and Bluetooth ones.
-- Zooming or tiling the window now changes the machine's screen size too.
-- Making a machine now checks that the file you picked is a disc image.
-- Shared folders with a name of their own can be removed while the machine runs, and duplicating a machine with a bare disk image gives the copy its own image.
-- Fixed a small list that kept growing for as long as a machine ran.

@@ -1,2 +1,0 @@
-- While a system is being installed, the machine stays inside Cumpute's window and shows its screen there, live. Nothing pops out by itself: Open Setup opens the machine's own window when you want to answer something or watch it large.
-- Windows XP and Haiku, whose setup asks questions, work the same way until the first time you shut them down.

@@ -1,5 +1,0 @@
-- 3D games run faster: Leaf it Alone's menu went from 69 to 119 frames per second on a 120 Hz screen, and the Unigine Heaven benchmark from about 26 to 39.
-- Older 32-bit programs and games that use the processor's old-style maths run faster.
-- Letters are no longer lost when Windows answers the keyboard in the middle of typing.
-- Windows can use the Mac's own hardware to check file signatures (SHA-1 and SHA-256).
-- The guest tools no longer open a black window that takes the keyboard about two minutes after Windows starts. In a machine you already have, run Install Guest Tools once more to get this.
