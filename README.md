@@ -1,4 +1,4 @@
-<p align="center"><img src="app/icon.png" width="160" alt="The Cumpute icon"></p>
+<p align="center"><img src="https://cum.limited/img/cumpute-logo.webp" width="420" alt="The Cumpute logo"></p>
 
 # Cumpute
 
