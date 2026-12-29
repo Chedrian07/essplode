@@ -5,7 +5,7 @@
 Essplode runs Windows, Linux and Haiku on a Mac with Apple silicon, each in its own window. It is a complete x86-64 PC in
 software, so it runs the ordinary PC versions of these systems and their programs, not special ARM ones.
 
-**[Download the beta](https://essplode.app/)** · [GitHub releases](https://github.com/essplodeapp/essplode/releases) ·
+**[Download the beta](https://essplode.app/)** · [GitHub releases](https://github.com/cumlimited/cumpute/releases) ·
 [User guide](docs/USER-GUIDE.md) ·
 [What runs](docs/COMPAT.md) · [Changelog](CHANGELOG.md)
 
