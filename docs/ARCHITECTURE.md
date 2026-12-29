@@ -627,7 +627,8 @@ input is queued into PS/2 rings and kicked.
 ## Essplode app
 
 Files: `app/main.swift`, `app/Models.swift`, `app/Store.swift`, `app/Views.swift`, `app/Leak.swift` (the glass of the main window),
-`app/build.sh`, `app/Info.plist`.
+`app/build.sh`, `app/Info.plist`. `app/classic/` is the window as it looked under the app's earlier name, built as a
+second program from the same shared sources (`app/ClassicLook.swift`): a change to what the window can do belongs in both.
 
 **Main data flow.** `app/build.sh` compiles the SwiftUI/AppKit sources with `swiftc`
 (no Xcode project/packages), copies `build/superfast` into `Contents/MacOS`, builds

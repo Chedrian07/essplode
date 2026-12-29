@@ -3,8 +3,8 @@
   {
    "value": {
     "linear-gradient": [
-     "srgb:1.00000,1.00000,1.00000,1.00000",
-     "srgb:0.89000,0.86500,0.95500,1.00000"
+     "srgb:0.35300,0.20000,0.67800,1.00000",
+     "srgb:0.07100,0.03900,0.14100,1.00000"
     ]
    }
   },
@@ -12,8 +12,8 @@
    "appearance": "dark",
    "value": {
     "linear-gradient": [
-     "srgb:0.22700,0.14100,0.43900,1.00000",
-     "srgb:0.04300,0.03900,0.06300,1.00000"
+     "srgb:0.35300,0.20000,0.67800,1.00000",
+     "srgb:0.07100,0.03900,0.14100,1.00000"
     ]
    }
   }
@@ -49,6 +49,30 @@
    "shadow": {
     "kind": "neutral",
     "opacity": 0.4
+   },
+   "translucency": {
+    "enabled": false,
+    "value": 0.5
+   }
+  },
+  {
+   "layers": [
+    {
+     "name": "Glass",
+     "glass": false,
+     "image-name": "glass.png",
+     "position": {
+      "scale": 1.0,
+      "translation-in-points": [
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "shadow": {
+    "kind": "none",
+    "opacity": 0
    },
    "translucency": {
     "enabled": false,

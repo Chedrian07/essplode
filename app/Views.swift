@@ -44,7 +44,13 @@ enum CumputeAccent {
                                            startPoint: .leading, endPoint: .trailing)
     /// The chrome star alone, without a background.
     static let mark = Bundle.main.url(forResource: "mark", withExtension: "png").flatMap(NSImage.init(contentsOf:)) ?? icon
-    /// The same at the size of the sidebar, scaled down once with care: left to the window it comes out rough.
+    /// The name in the logo's lettering, one color, so it follows the text around it.
+    static let wordmark: NSImage? = {
+        guard let image = Bundle.main.url(forResource: "wordmark", withExtension: "svg").flatMap(NSImage.init(contentsOf:)) else { return nil }
+        image.isTemplate = true
+        return image
+    }()
+    /// The star at the size of the sidebar, scaled down once with care: left to the window it comes out rough.
     static let smallMark: NSImage = {
         let size = NSSize(width: 62, height: 50), out = NSImage(size: size), k = min(size.width / mark.size.width, size.height / mark.size.height)
         let to = NSRect(x: (size.width - mark.size.width * k) / 2, y: (size.height - mark.size.height * k) / 2, width: mark.size.width * k, height: mark.size.height * k)
@@ -569,7 +575,12 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 StarMark(engine: engine, image: CumputeAccent.smallMark).frame(width: 62, height: 50)
-                Text("Essplode").font(.system(size: 20, weight: .bold))
+                    .onTapGesture(count: 5) { if NSEvent.modifierFlags.contains(.option) { ClassicLook.change(busy: manager.hasWorkInHand) } }
+                if let name = CumputeAccent.wordmark {
+                    Image(nsImage: name).resizable().aspectRatio(contentMode: .fit).frame(width: 100).offset(y: 2)
+                } else {
+                    Text("Essplode").font(.system(size: 20, weight: .bold))
+                }
             }
             .padding(.leading, 18)
             .frame(height: LeakGeometry.listTop - 50, alignment: .top)

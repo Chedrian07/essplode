@@ -1,3 +1,5 @@
+# Essplode. make app builds the Mac app, make build/superfast the emulator alone, make test runs every check.
+# docs/DEVELOPMENT.md has the rest.
 CC = clang
 # The oldest macOS that Superfast has run on, as in app/Info.plist (macOS 26 has the 4 KiB granule, 15 x86 memory order).
 export MACOSX_DEPLOYMENT_TARGET = 27.2

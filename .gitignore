@@ -1,3 +1,4 @@
+# What is built, downloaded or installed here: none of it belongs in the repository.
 build/
 .DS_Store
 /linux/

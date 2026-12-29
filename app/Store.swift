@@ -2054,6 +2054,11 @@ final class MachineManager: ObservableObject {
 
     /// Machines between Restart's shut down and its start again. Suspend, Turn Off and Force Stop cancel it.
     @Published var restartingIDs: Set<String> = []
+    /// Work that ends with the app, unlike the machines: an installation it helps along, a restart, a disk being made or copied.
+    var hasWorkInHand: Bool {
+        !busyMachineIDs.isEmpty || !restartingIDs.isEmpty || !stopping.isEmpty || !installs.isEmpty ||
+            machines.contains { isRunning($0) && ($0.settings.installing == true || $0.settings.settingUp == true) }
+    }
     func isRestarting(_ machine: Machine) -> Bool { restartingIDs.contains(machine.id) }
 
     func isMuted(_ machine: Machine) -> Bool { mutedIDs.contains(machine.id) }

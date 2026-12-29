@@ -1,5 +1,5 @@
 #!/bin/sh
-# Windows in a window. sh windows.sh [-i] [-a] [-n] [CD image]: -a sound, -n network, -i (first) puts the 3D driver's disc in: run
+# Windows in a window, without the Essplode app. sh windows.sh [-i] [-a] [-n] [CD image]: -a sound, -n network, -i (first) puts the 3D driver's disc in: run
 # setup.cmd on it. SHARE=~/Shared sh windows.sh -a -n shares that Mac folder with Windows as WebDAV drive Z:;
 # SHARE may list several folders as Name=/path:/path2. SF_CLIPBOARD=0 / SF_DROP=0 turn clipboard sync / drag and drop off.
 # FWD='tcp:8080:80,udp:5353:53' sh windows.sh -a -n forwards 127.0.0.1 host ports to the guest.

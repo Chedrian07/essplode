@@ -569,6 +569,10 @@ enum Paths {
 
     static func firmware(_ name: String) -> URL? {
         let fm = FileManager.default
+        if ClassicLook.on, name == "edk2-x86_64-code.fd" { // the same firmware with the earlier boot logo
+            let classic = resources.appendingPathComponent("edk2-x86_64-code-classic.fd")
+            if fm.fileExists(atPath: classic.path) { return classic }
+        }
         let bundled = resources.appendingPathComponent(name)
         if fm.fileExists(atPath: bundled.path) { return bundled }
         let host = URL(fileURLWithPath: firmwareDir, isDirectory: true).appendingPathComponent(name)

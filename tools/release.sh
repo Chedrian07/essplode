@@ -3,7 +3,8 @@
 # (a space in the version is a hyphen in file names).
 # release.sh --dry-run: everything on this Mac; nothing goes to Apple or to the server.
 # It asks before it publishes. Settings are read from ~/.config/cumpute/release.conf (shell syntax, not in the repository):
-#   FTP_HOST, FTP_USER   where to upload, over FTP with TLS; the account opens in the folder that SUFeedURL names
+#   FTP_HOST, FTP_USER   where to upload, over FTP with TLS
+#   FTP_DIR              the folder that SUFeedURL names, from where that account opens (leave it out when it opens there)
 #   FTP_KEYCHAIN         the keychain entry with that account's password (security add-generic-password -s NAME -a USER -w)
 #   NOTARY_PROFILE       the entry that xcrun notarytool store-credentials made
 #   OLD_FEED, OLD_FTP_HOST, OLD_FTP_USER, OLD_FTP_KEYCHAIN   where versions from before the app's move look for updates, and the
@@ -61,15 +62,16 @@ password() { security find-generic-password -s "$1" -a "$2" -w || die "no passwo
 pw=$(password "$FTP_KEYCHAIN" "$FTP_USER"); oldpw=$(password "$OLD_FTP_KEYCHAIN" "$OLD_FTP_USER")
 # The password goes to curl through a pipe, so it is on no command line.
 login() { u=$1 p=$2; shift 2; printf '%s:%s' "$u" "$p" | sed 's/[\\"]/\\&/g; s/^/user = "/; s/$/"/' | curl -sS -f --ssl-reqd -K - "$@"; }
-ftp() { login "$FTP_USER" "$pw" "$@"; }
+ftp() { login "$FTP_USER" "$pw" --ftp-method nocwd "$@"; } # names are sent as written, so renaming works from outside the folder
+dir=${FTP_DIR:-}; dir=${dir%/}; dir=${dir:+$dir/}
 oldftp() { login "$OLD_FTP_USER" "$oldpw" "$@"; }
 # Under another name until it is known to be whole, so a broken upload can simply be tried again.
-ftp -T "$DMG" "ftp://$FTP_HOST/Essplode-$F.dmg.part"
+ftp -T "$DMG" "ftp://$FTP_HOST/${dir}Essplode-$F.dmg.part"
 [ "$(fetch "$BASE/Essplode-$F.dmg.part" | shasum -a 256)" = "$(shasum -a 256 < "$DMG")" ] || die "the uploaded file is not the same; nothing is published"
-ftp -l -o /dev/null -Q "RNFR Essplode-$F.dmg.part" -Q "RNTO Essplode-$F.dmg" "ftp://$FTP_HOST/"
+ftp -l -o /dev/null -Q "RNFR ${dir}Essplode-$F.dmg.part" -Q "RNTO ${dir}Essplode-$F.dmg" "ftp://$FTP_HOST/"
 # The feed goes last: it is what installed copies look at. In one step, unless the server refuses to replace a file by renaming.
-feed() { "$1" -T "$CAST" -Q "-RNFR appcast.new" -Q "-RNTO appcast.xml" "ftp://$2/appcast.new" || "$1" -T "$CAST" "ftp://$2/appcast.xml"; }
+feed() { "$1" -T "$CAST" -Q "-RNFR $3appcast.new" -Q "-RNTO $3appcast.xml" "ftp://$2/$3appcast.new" || "$1" -T "$CAST" "ftp://$2/$3appcast.xml"; }
 shows() { fetch "$1" | cmp -s - "$CAST" || die "Essplode $V is uploaded, but $1 does not show it yet: look again in a moment"; }
-feed ftp "$FTP_HOST"; shows "$FEED"
-feed oldftp "$OLD_FTP_HOST"; shows "$OLD_FEED" # last, when the download it names is known to be there
+feed ftp "$FTP_HOST" "$dir"; shows "$FEED"
+feed oldftp "$OLD_FTP_HOST" ""; shows "$OLD_FEED" # last, when the download it names is known to be there
 echo "Essplode $V is out: $BASE/Essplode-$F.dmg"

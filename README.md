@@ -30,6 +30,23 @@ software, so it runs the ordinary PC versions of these systems and their program
 
 Essplode is a beta. If something goes wrong, **Help → Report a Problem…** in the app starts an email to us.
 
+## What doesn't work yet
+
+- **Games:** some run, many don't. There is no OpenGL and no Direct3D 12. [What runs](docs/COMPAT.md) lists each one tried.
+- **No TPM and no Secure Boot.** Windows 11's setup is told to skip those checks. Windows runs without them, but anything that
+  insists on a TPM or Secure Boot will not work.
+- **Test Mode:** the 3D driver is not signed by Microsoft, so Windows runs in its test mode and may say so in a corner of the desktop.
+- **64-bit systems only,** and no bridged networking (internet access and port forwarding work).
+- **Tested mostly on one Mac,** an M4 Max. The emulator's own tests also pass on an M1 and an M2. M3 and M5 have not been tried.
+
+## Essplode or Parallels?
+
+If you just want Windows programs on your Mac, Parallels Desktop or VMware Fusion with the ARM version of Windows will usually be faster and
+more finished: that Windows runs directly on the Mac's processor, and translates PC programs itself.
+
+Essplode translates the whole PC, which costs speed. In return it runs systems that have no ARM version, such as Windows 7 and Vista,
+and the ordinary PC versions of the others. It is also a side project, made because it was interesting to make.
+
 ## Build it yourself
 
     make app          # build/Essplode.app

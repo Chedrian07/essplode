@@ -2,7 +2,11 @@
 
 What changed in Essplode, newest first. It was called Cumpute until 1.0 Public Beta.
 
-## 1.0 Public Beta 2
+## 1.0 Public Beta 3
+
+- A new icon, and new lettering for the name in the app, in the install window and on the screen a machine shows when it starts.
+
+## 1.0 Public Beta 2 (2026-12-29)
 
 - Cumpute is now Essplode, with a new look: glass, a chrome star, and a pane that breaks when you start a machine. Your machines and
   settings stay as they are.

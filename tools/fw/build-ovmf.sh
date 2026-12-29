@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build Essplode's own x86_64 OVMF (UEFI firmware) from an edk2 release, with tools/fw/ovmf.patch applied.
 #
-#   sh tools/fw/build-ovmf.sh [WORKDIR]      # writes build/ovmf-x86_64-code.fd
+#   sh tools/fw/build-ovmf.sh [WORKDIR]      # writes build/ovmf-x86_64-code.fd, and build/ovmf-classic.fd with the app's earlier logo
 #
 # Why our own build: two edk2 changes stop Windows 7 (and Windows Server 2008 R2) from booting, and the stock
 # firmware (QEMU's, Homebrew's) carries both:
@@ -43,7 +43,6 @@ git checkout -q -f "$TAG" # a fresh tree each time: the patch applies to clean s
 git clean -q -fd -- MdeModulePkg OvmfPkg UefiCpuPkg
 git checkout -q -- MdeModulePkg/Logo/Logo.bmp
 git apply --whitespace=nowarn "$here/tools/fw/ovmf.patch"
-(cd "$here" && python3 -B -c "from tools.fw import logo; import sys; sys.stdout.buffer.write(logo.artwork(open('tools/fw/logo.bmp','rb').read())[0])") > MdeModulePkg/Logo/Logo.bmp # bottom-up BMP for edk2's decoder; the Essplode boot logo, built in (tools/fw/logo.py patches only stock builds)
 export PYTHON_COMMAND=python3 # macOS has no `python`
 make -C BaseTools/Source/C >/dev/null # serially, every time (a no-op once built): VfrCompile's generated sources race under -j
 export PATH="$llvm:$PATH" CLANG_BIN="$llvm/"
@@ -54,7 +53,13 @@ set +e # edksetup.sh is not written for set -e
 rc=$?
 set -e
 [ "$rc" -eq 0 ] && command -v build >/dev/null || { echo "build-ovmf: edksetup.sh failed" >&2; exit 1; }
-build -q -a X64 -t CLANGDWARF -b RELEASE -p OvmfPkg/OvmfPkgX64.dsc -n "$(sysctl -n hw.ncpu)"
 mkdir -p "$here/build"
-cp Build/OvmfX64/RELEASE_CLANGDWARF/FV/OVMF_CODE.fd "$here/build/ovmf-x86_64-code.fd"
-echo "build-ovmf: wrote build/ovmf-x86_64-code.fd ($TAG + tools/fw/ovmf.patch)"
+# firmware LOGO OUTPUT: the boot logo is built in (tools/fw/logo.py patches only stock builds), as a bottom-up BMP for edk2's decoder.
+firmware() {
+    (cd "$here" && python3 -B -c "from tools.fw import logo; import sys; sys.stdout.buffer.write(logo.artwork(open(sys.argv[1],'rb').read())[0])" "$1") > MdeModulePkg/Logo/Logo.bmp
+    build -q -a X64 -t CLANGDWARF -b RELEASE -p OvmfPkg/OvmfPkgX64.dsc -n "$(sysctl -n hw.ncpu)"
+    cp Build/OvmfX64/RELEASE_CLANGDWARF/FV/OVMF_CODE.fd "$here/$2"
+    echo "build-ovmf: wrote $2 ($TAG + tools/fw/ovmf.patch)"
+}
+firmware tools/fw/logo-classic.bmp build/ovmf-classic.fd
+firmware tools/fw/logo.bmp build/ovmf-x86_64-code.fd

@@ -251,6 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { manager.runningIDs.isEmpty }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if ClassicLook.changing { return .terminateNow }
         if terminating { return .terminateLater }
         let targets = manager.runningMachinesToSuspendOnQuit()
         guard !targets.isEmpty else { return .terminateNow }
@@ -538,6 +539,7 @@ if cliArgs.count == 3, ["--check-disc", "--check-disk"].contains(cliArgs[1]) { /
 if cliArgs.contains("--list") { printMachineList() }
 
 #if !CHECK_CLI
+ClassicLook.enter()
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
