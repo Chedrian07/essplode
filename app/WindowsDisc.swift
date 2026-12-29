@@ -6,7 +6,7 @@ struct WindowsEdition: Equatable {
     let index: Int
     let id: String
 
-    /// The editions Cumpute installs, with the key that only tells setup which edition it is. It does not activate Windows.
+    /// The editions Essplode installs, with the key that only tells setup which edition it is. It does not activate Windows.
     static let setupKeys = [pro: "VK7JG-NPHTM-C97JM-9MPGT-3V66T", home: "YTMG3-N6DKC-DKB77-7M9GH-8HVX7"]
     static func title(_ id: String) -> String { id == home ? "Home" : "Pro" }
 }

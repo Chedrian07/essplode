@@ -21,7 +21,7 @@ done
 for s in $only; do case " $known " in *" $s "*) ;; *) usage;; esac; done
 want=$only; only=; for s in $known; do case " $want " in *" $s "*) only="$only $s";; esac; done # each once
 [ -x "$B" ] && [ -n "$only" ] || usage
-app_runs() { ps -axo args= | awk '{print $1}' | grep -qE '^(win|win11)/superfast$|Cumpute\.app/Contents/MacOS/superfast$'; }
+app_runs() { ps -axo args= | grep -qE '^(win|win11)/superfast |^/([^ ]| [^-])*\.app/Contents/MacOS/superfast '; }
 machines() { ps -axo args= | awk '{print $1}' | grep -cE '/superfast$'; }
 app_runs && { echo "A machine of the app is running: not starting test machines" >&2; exit 3; }
 O=$SF/build/all; mkdir -p "$O" "$SF/win"

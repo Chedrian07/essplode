@@ -96,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         buildMenu()
         let host = NSHostingController(rootView: ContentView(manager: manager))
         let w = NSWindow(contentViewController: host)
-        w.title = "Cumpute" // the selected machine's name replaces it once the split view appears
+        w.title = "Essplode" // the selected machine's name replaces it once the split view appears
         w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         w.styleForLeak()
         w.setContentSize(NSSize(width: 1100, height: 680))
@@ -182,6 +182,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                     }
                 }
             }
+            // The pane as it breaks, in small steps.
+            let hit = LeakEngine()
+            hit.manual = true
+            renderWindow(ContentView(manager: manager, engine: hit), NSSize(width: 1100, height: 680), "break" + suffix, dark: dark) { write in
+                hit.pretend(running: false); hit.settle(); hit.pretend(running: true)
+                for i in 1...100 { for _ in 0..<2 { hit.step(1.0 / 60) }; write("break\(suffix)-\(i)") }
+            }
             // The panels, open, and one on its way.
             func panel(_ p: LeakPanel, _ name: String, os: String? = nil, pane: SettingsPane = .general, small: Bool = false, steps: Bool = false) {
                 let engine = LeakEngine()
@@ -239,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    // Each running machine is its own process with its own window: closing or quitting Cumpute leaves them running,
+    // Each running machine is its own process with its own window: closing or quitting Essplode leaves them running,
     // unless the machine is set to suspend on quit (save its VM state first).
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { manager.runningIDs.isEmpty }
 
@@ -287,12 +294,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func reportProblem(_ sender: Any?) {
         guard let url = Host.reportURL else { return }
         if !NSWorkspace.shared.open(url) {
-            showErrorAlert(CumputeError.message("No mail program is set up on this Mac. Write to \(Host.supportAddress)."))
+            showErrorAlert(EssplodeError.message("No mail program is set up on this Mac. Write to \(Host.supportAddress)."))
         }
     }
 
-    @objc private func setLiquidMotion(_ sender: NSMenuItem) {
-        UserDefaults.standard.set(sender.representedObject as? String, forKey: LiquidMotion.key)
+    @objc private func setGlassMotion(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(sender.representedObject as? String, forKey: GlassMotion.key)
     }
 
     @objc private func setDarkLook(_ sender: NSMenuItem) {
@@ -304,9 +311,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if item.action == #selector(setDarkLook(_:)) {
             item.state = item.representedObject as? String == (UserDefaults.standard.string(forKey: DarkLook.key) ?? DarkLook.liquid.rawValue) ? .on : .off
         }
-        guard item.action == #selector(setLiquidMotion(_:)) else { return true }
-        item.state = item.representedObject as? String == LiquidMotion.current.rawValue ? .on : .off
-        return !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || item.representedObject as? String == LiquidMotion.off.rawValue
+        guard item.action == #selector(setGlassMotion(_:)) else { return true }
+        item.state = item.representedObject as? String == GlassMotion.current.rawValue ? .on : .off
+        return !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || item.representedObject as? String == GlassMotion.off.rawValue
     }
 
     private func selectedMachineForMenu() -> Machine? {
@@ -368,17 +375,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let appMenu = NSMenu()
-        let about = NSMenuItem(title: "About Cumpute", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let about = NSMenuItem(title: "About Essplode", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         about.target = NSApp
         appMenu.addItem(about)
 #if canImport(Sparkle)
         if let item = updater?.menuItem() { appMenu.addItem(item) }
 #endif
         appMenu.addItem(.separator())
-        let hide = NSMenuItem(title: "Hide Cumpute", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hide = NSMenuItem(title: "Hide Essplode", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         hide.target = NSApp
         appMenu.addItem(hide)
-        let quit = NSMenuItem(title: "Quit Cumpute", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Essplode", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
         appMenu.addItem(quit)
         appItem.submenu = appMenu
@@ -425,10 +432,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let viewItem = NSMenuItem()
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
-        let motion = NSMenuItem(title: "Liquid Motion", action: nil, keyEquivalent: "")
-        let motionMenu = NSMenu(title: "Liquid Motion")
-        for m in LiquidMotion.allCases {
-            let item = NSMenuItem(title: m.title, action: #selector(setLiquidMotion(_:)), keyEquivalent: "")
+        let motion = NSMenuItem(title: "Glass Motion", action: nil, keyEquivalent: "")
+        let motionMenu = NSMenu(title: "Glass Motion")
+        for m in GlassMotion.allCases {
+            let item = NSMenuItem(title: m.title, action: #selector(setGlassMotion(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = m.rawValue
             motionMenu.addItem(item)
@@ -464,7 +471,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         windowMenu.addItem(.separator())
-        let show = windowMenu.addItem(withTitle: "Show Cumpute Window", action: #selector(showWindow(_:)), keyEquivalent: "0")
+        let show = windowMenu.addItem(withTitle: "Show Essplode Window", action: #selector(showWindow(_:)), keyEquivalent: "0")
         show.target = self
         windowItem.submenu = windowMenu
 
@@ -491,7 +498,7 @@ func printCommand(folderPath: String) -> Never {
     let folder = URL(fileURLWithPath: (folderPath as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
     var isDir: ObjCBool = false
     guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir), isDir.boolValue else {
-        FileHandle.standardError.write(Data("Cumpute: no machine folder at \(folder.path)\n".utf8))
+        FileHandle.standardError.write(Data("Essplode: no machine folder at \(folder.path)\n".utf8))
         exit(1)
     }
     let store = MachineStore()
@@ -507,7 +514,7 @@ func printCommand(folderPath: String) -> Never {
         FileHandle.standardOutput.write(Data("\n".utf8))
         exit(0)
     } catch {
-        FileHandle.standardError.write(Data("Cumpute: \(error.localizedDescription)\n".utf8))
+        FileHandle.standardError.write(Data("Essplode: \(error.localizedDescription)\n".utf8))
         exit(1)
     }
 }
@@ -515,7 +522,7 @@ func printCommand(folderPath: String) -> Never {
 let cliArgs = CommandLine.arguments
 if let i = cliArgs.firstIndex(of: "--print-command") {
     guard i + 1 < cliArgs.count else {
-        FileHandle.standardError.write(Data("usage: Cumpute --print-command <machine folder>\n".utf8))
+        FileHandle.standardError.write(Data("usage: Essplode --print-command <machine folder>\n".utf8))
         exit(2)
     }
     printCommand(folderPath: cliArgs[i + 1])

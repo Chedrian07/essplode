@@ -2,45 +2,45 @@
 
 Where the messages come from and where they go:
 
-- **Cumpute** shows `CumputeError.message` alerts in the window, or as red text inside the New Machine, Settings
-  and Snapshot sheets. `Cumpute --print-command` writes its errors to stderr instead.
+- **Essplode** shows `EssplodeError.message` alerts in the window, or as red text inside the New Machine, Settings
+  and Snapshot sheets. `Essplode --print-command` writes its errors to stderr instead.
 - **The emulator** writes almost everything to stderr: the Terminal when run by hand or by `windows.sh`, and
-  `MACHINE/log.txt` (shown in Cumpute's Show Log window) when started by the app. Guest COM1 text goes to
+  `MACHINE/log.txt` (shown in Essplode's Show Log window) when started by the app. Guest COM1 text goes to
   `MACHINE/serial.txt`. A few Objective-C `NSLog` messages go to the system log and stderr.
 - Messages turned on by environment variables (`*LOG`, `PROF`, `TRACE`, ...) are diagnostics, not failures. A
   variable that is not set turns them off. The ones in this file are set by `windows.sh`, `tools/perf/` or by
   hand for investigation.
 
 Exit status of `superfast`: `0` normal stop or guest power-off, `1` load/restore error, `2` bad command line,
-`3` halted guest or an emulator/host failure, `4` Windows hibernated (ACPI S4; Cumpute marks the machine
+`3` halted guest or an emulator/host failure, `4` Windows hibernated (ACPI S4; Essplode marks the machine
 `suspended`), `5` emulator suspend saved a snapshot.
 
-## Cumpute: finding components and creating a machine
+## Essplode: finding components and creating a machine
 
 | Message | Meaning | What to do |
 |---|---|---|
-| `This copy of Cumpute is incomplete: <file> is missing. Download Cumpute again and replace this copy.` | A file that belongs in the app is not there: the emulator (`Contents/MacOS/superfast`), the guest-tools disc (`driver.iso`), or a file in `Contents/Resources/setup`, which new machines are made from. | Download the app again. In a copy you built: run `sh drv/cd.sh` first (it makes `build/driver.iso`; `drv/cd7.sh` adds Windows 7, with `VISTA=1` Vista), then `make app`. For development, `CUM_PUTE_SUPERFAST=/path/to/superfast` stands in for a missing emulator, and `CUM_PUTE_REPO=/path/to/source` takes the setup files from a source tree. |
+| `This copy of Essplode is incomplete: <file> is missing. Download Essplode again and replace this copy.` | A file that belongs in the app is not there: the emulator (`Contents/MacOS/superfast`), the guest-tools disc (`driver.iso`), or a file in `Contents/Resources/setup`, which new machines are made from. | Download the app again. In a copy you built: run `sh drv/cd.sh` first (it makes `build/driver.iso`; `drv/cd7.sh` adds Windows 7, with `VISTA=1` Vista), then `make app`. For development, `CUM_PUTE_SUPERFAST=/path/to/superfast` stands in for a missing emulator, and `CUM_PUTE_REPO=/path/to/source` takes the setup files from a source tree. |
 | `Image not found: <path>` | A machine with an `image` setting points at a bare image that no longer exists. | Put the image back at that path, or edit the machine's `machine.json` to remove/repair `image`. |
 | `Firmware not found in the app bundle or /opt/homebrew/share/qemu.` | Neither `Contents/Resources/edk2-x86_64-code.fd` nor the Homebrew QEMU copy is present. | Install QEMU/edk2 firmware (`brew install qemu`), copy the firmware files into the app's Resources, or build `make dmg` with `FIRMWARE` pointing at them. |
 | `Firmware not found in the app bundle or /opt/homebrew/share/qemu.` (New Machine) | The code file `edk2-x86_64-code.fd` is missing. | Same as above. The variables template is not needed: a fresh machine gets a copy of it when there is one, else a blank 540672-byte store the firmware formats on first boot. |
 | `Give the machine a name.` | The New Machine name is blank. | Type a non-empty name. |
 | `The machine name contains characters that cannot be used in a folder name.` | The name contains `/` or `:`, or is `.` or `..`. | Use a name without those characters; names become folders under `~/Library/Application Support/Cumpute/Machines/`. |
-| `A machine named "<name>" already exists.` | That machine folder is already in Application Support. | Choose another name or delete/rename the existing machine in Finder/Cumpute. |
+| `A machine named "<name>" already exists.` | That machine folder is already in Application Support. | Choose another name or delete/rename the existing machine in Finder/Essplode. |
 | `Choose a Windows ISO.` | No Windows ISO was selected, or the typed path does not exist. | Choose an existing `.iso` file. |
 | `mkfifo <path>: <error>` | Creating `MACHINE/ctl` failed (usually permissions, missing folder, read-only disk or full disk). | Check the machine folder exists and is writable; fix disk space/permissions and retry. |
 | `mkfile failed: <output>` | Creating the sparse `disk.img` failed; the message includes `mkfile`'s error. | Check free space, folder permissions and whether the disk size (`64g`, `128g`, ...) fits. Remove a broken partial machine folder before retrying. |
 | `Could not run <path>: <error>` | A helper tool (`/usr/bin/mkfile`, `/bin/cp`, `/usr/bin/hdiutil`) could not be launched. | Ensure the system tool exists and is executable and that the app is not blocked by security policy; retry. |
 | `Could not build the setup disc: <output>` | `hdiutil makehybrid` failed while making `MACHINE/setup.iso`. | Read the `hdiutil` output in the message; usually it is free space, a permissions problem in the machine folder, or an invalid/missing file under `drv/` or `tools/win11/`. Fix and retry. |
 
-## Cumpute: starting, stopping, settings and busy machines
+## Essplode: starting, stopping, settings and busy machines
 
 | Message | Meaning | What to do |
 |---|---|---|
 | `<name> is busy. Wait for the current operation to finish.` | A snapshot operation is already in progress for this machine. | Wait for the spinner/operation to finish before starting another action. |
-| `<name> is already running.` | Cumpute's pid file or its child process says this machine is running. | Use Shut Down or Force Stop, wait for the state to become stopped, then start it. |
+| `<name> is already running.` | Essplode's pid file or its child process says this machine is running. | Use Shut Down or Force Stop, wait for the state to become stopped, then start it. |
 | `<name> is already running (its disk image is in use).` | Another `superfast` process (possibly started from Terminal) holds a write lock on the disk image. | Shut down that VM (`power`/Ctrl-C in Terminal, or Force Stop). Check `pgrep -fl superfast` if needed. Do not delete the disk lock. |
 | `The disk image <path> is in use by a running machine (perhaps started from Terminal). Shut it down first, then <action>.` | An operation that needs exclusive access to the disk (snapshot, restore, delete, settings) found the disk flock held. | Stop the running `superfast` using that disk, wait until it exits, then retry. |
-| `The machine folder no longer exists: <path>` | The machine was removed or moved outside Cumpute. | Remove/re-add the machine or restore its folder; create a new machine if its files are gone. |
+| `The machine folder no longer exists: <path>` | The machine was removed or moved outside Essplode. | Remove/re-add the machine or restore its folder; create a new machine if its files are gone. |
 | `<name> is running. Shut it down first, then <action>.` | A snapshot/restore/delete action was requested while the machine is running. | Shut the machine down (guest power button or Force Stop), wait for it to stop, then retry. |
 | `<name> is running. Shut it down first.` | Install Guest Tools was requested while the machine is running. | Shut down the machine first, then install Guest Tools and start it again. |
 | `<name>'s disk image is in use by a running machine (perhaps started from Terminal). Shut it down first, then <action>.` | Same as the busy-disk message, with the machine name. | Find and stop the other `superfast`, then retry. |
@@ -52,10 +52,10 @@ Exit status of `superfast`: `0` normal stop or guest power-off, `1` load/restore
 | `Cannot open the control FIFO for <name>.` | Send Control/Shut Down/Power failed because `MACHINE/ctl` could not be opened. | Make sure the machine is running (or start it so the FIFO is created), and that the folder is accessible; Force Stop and restart if the FIFO is stale. |
 | `Could not write to <name>'s control channel.` | Writing the control line to the FIFO failed or wrote fewer bytes than requested (no reader, process gone, stale FIFO). | Check whether the machine is still running; Force Stop it and start again. |
 | `A CD image path cannot contain a newline.` | The running-machine CD insert or eject command was built from a path containing a newline. | Choose/rename the ISO path without newlines. |
-| `Only machines in Application Support can be deleted.` | Delete was requested for a repository machine (`win`/`win11`) or a path outside `~/Library/Application Support/Cumpute/Machines/`. | Cumpute only deletes its own machines. Leave repository machines alone or manage their files manually; do not use this to delete files outside Application Support. |
+| `Only machines in Application Support can be deleted.` | Delete was requested for a repository machine (`win`/`win11`) or a path outside `~/Library/Application Support/Cumpute/Machines/`. | Essplode only deletes its own machines. Leave repository machines alone or manage their files manually; do not use this to delete files outside Application Support. |
 | `<name> is running. Shut it down first, then delete it.` | Delete was requested while the machine is running. | Shut down/Force Stop the machine, then delete it. |
 
-## Cumpute: snapshots
+## Essplode: snapshots
 
 | Message | Meaning | What to do |
 |---|---|---|
@@ -63,7 +63,7 @@ Exit status of `superfast`: `0` normal stop or guest power-off, `1` load/restore
 | `The snapshot name contains characters that cannot be used in a folder name.` | The name contains `/` or NUL, or is `.`/`..`. | Use a simple name without path separators. |
 | `The snapshot name is too long.` | The name is longer than 200 UTF-8 bytes. | Shorten it. |
 | `A snapshot named "<name>" already exists.` | A snapshot folder with that exact name is already in `MACHINE/snapshots/`. | Choose a different name, or delete the old snapshot first. |
-| `The snapshots folder is a symbolic link.` | `MACHINE/snapshots` is a symlink; Cumpute refuses to follow it. | Replace it with a real directory (or remove the symlink) inside the machine folder. |
+| `The snapshots folder is a symbolic link.` | `MACHINE/snapshots` is a symlink; Essplode refuses to follow it. | Replace it with a real directory (or remove the symlink) inside the machine folder. |
 | `That snapshot folder is a symbolic link.` | The selected snapshot directory is a symlink. | Remove the symlink; snapshots must be ordinary folders inside `snapshots/`. |
 | `That snapshot is not in <folder>/snapshots.` | The snapshot path escapes the machine's snapshots folder (via path text or symlinks). | Refresh the machine/snapshot list; if the folder was tampered with, move stray folders out manually. |
 | `The machine is running. Shut it down first, then take a snapshot.` | Taking a snapshot of a running machine is not allowed. | Shut it down first. |
@@ -77,13 +77,13 @@ Exit status of `superfast`: `0` normal stop or guest power-off, `1` load/restore
 | `Snapshot "<name>" no longer exists.` | The snapshot folder was deleted/moved while selected. | Refresh the machine view and use the current snapshot list. |
 | `The disk image <path> is in use by a running machine ...` | Snapshot/restore/delete found the disk locked by another process. | Stop that `superfast`, then retry. |
 
-## Cumpute CLI and build scripts
+## Essplode CLI and build scripts
 
 | Message | Meaning | What to do |
 |---|---|---|
-| `Cumpute: no machine folder at <path>` | `--print-command` was given a path that is not an existing directory. | Pass an existing machine folder. |
-| `Cumpute: <error>` | `--print-command` failed while building the launch plan; `<error>` is one of the machine/firmware/image errors above. | Fix the reported setting/firmware/ISO and retry. |
-| `usage: Cumpute --print-command <machine folder>` | `--print-command` was given no folder argument. | Pass exactly one machine folder, or use `--print-command=<folder>`. |
+| `Essplode: no machine folder at <path>` | `--print-command` was given a path that is not an existing directory. | Pass an existing machine folder. |
+| `Essplode: <error>` | `--print-command` failed while building the launch plan; `<error>` is one of the machine/firmware/image errors above. | Fix the reported setting/firmware/ISO and retry. |
+| `usage: Essplode --print-command <machine folder>` | `--print-command` was given no folder argument. | Pass exactly one machine folder, or use `--print-command=<folder>`. |
 | `missing firmware: <folder>/edk2-x86_64-code.fd` | `make dmg` could not find the code file to bundle. | Set `FIRMWARE=/path` to a directory containing `edk2-x86_64-code.fd`, or install the QEMU firmware. `edk2-i386-vars.fd` is optional: without it a blank 540672-byte store is bundled. |
 | `no build/driver.iso (see drv/cd.sh): this app makes new machines only from a source tree in ~/Documents/Superfast` | The app was built without the guest-tools disc, so it has no drivers and setup files of its own. `make dmg` stops here; `make app` goes on. | Run `sh drv/cd.sh`, then build again. |
 | `build/driver.iso has no <file> (see drv/cd.sh)` | The disc lacks the driver for one Windows version, so the app cannot make machines for it. `make dmg` stops here. | Build that driver (`drv/build.sh`, `drv/cd7.sh`, or `VISTA=1 drv/cd7.sh`), run `sh drv/cd.sh`, then build again. |
@@ -94,7 +94,7 @@ Exit status of `superfast`: `0` normal stop or guest power-off, `1` load/restore
 |---|---|---|
 | `usage: superfast ...` | No guest was given, or required arguments are missing. | Supply a positional bare image, `-k bzImage` for Linux, or `-f firmware` for the Q35/UEFI machine. Check `-a` placement: with firmware it is the audio flag unless followed by a non-option argument (then it is the Linux command line). |
 | `1 to 8 processors` | `-p` is outside 1..8 (`MAXCPU`). | Use `-p 1` through `-p 8` (the host may also limit performance cores). |
-| `64 to 3072 MiB of memory` / `64 to 32768 MiB of memory` | `-m` is outside the allowed range: Linux/bare-metal mode allows 64..3072 MiB; firmware mode allows 64..32768 MiB. | Adjust `-m`; remember the host must have enough memory. Cumpute clamps bare-image machines to 3072 MiB. |
+| `64 to 3072 MiB of memory` / `64 to 32768 MiB of memory` | `-m` is outside the allowed range: Linux/bare-metal mode allows 64..3072 MiB; firmware mode allows 64..32768 MiB. | Adjust `-m`; remember the host must have enough memory. Essplode clamps bare-image machines to 3072 MiB. |
 | `bare GPU needs a single-core Mach-O guest` | `-g` (bare SF3D device) was used with Linux or with more than one core. | Use `-g` only without `-k`/`-f`, with a Mach-O x86-64 guest and `-p 1`. |
 | `<path>: not a 64-bit Linux kernel` | `-k` file is not a 64-bit bzImage (bad magic or not marked 64-bit). | Pass a 64-bit Linux `bzImage`/`vmlinuz`; check that the path is the kernel and not an ISO/initrd. |
 | `<path>: needs more memory` | The Linux kernel's load address/size does not fit in `-m` RAM. | Increase `-m` (up to 3072 for `-k`). |
@@ -116,7 +116,7 @@ Exit status of `superfast`: `0` normal stop or guest power-off, `1` load/restore
 | Message | Meaning | What to do |
 |---|---|---|
 | `<path>: <strerror>` (firmware code, variables, disk or CD open/fstat at startup) | `map_file`/`map_vars` could not open/stat a configured file. | Check the path and permissions: firmware code read-only is fine; `disk.img` and CDs as before. A missing or empty `vars.fd` is not an error — the emulator makes it a blank 540672-byte store (its folder must be writable). |
-| `<path> is in use by another running machine` | `flock` on a writable disk/variables file failed; another `superfast` has it open. | Stop the other emulator/Cumpute machine using that disk or `vars.fd`. Do not try to remove the lock; it is held by the running process. |
+| `<path> is in use by another running machine` | `flock` on a writable disk/variables file failed; another `superfast` has it open. | Stop the other emulator/Essplode machine using that disk or `vars.fd`. Do not try to remove the lock; it is held by the running process. |
 | `<path>: an odd size` | The firmware code file is not a multiple of 16 KiB, which Hypervisor mapping requires. | Use an intact `edk2-x86_64-code.fd` (from QEMU/Homebrew or the app bundle); recopy/download it. |
 | `disk image: <strerror>` | A guest disk write (`pwrite`) failed; the emulated ATA command gets an error status. | Check Mac disk space, image permissions/read-only status, removable storage, and filesystem health. The guest sees an I/O error; run Windows disk repair if it persists. |
 | `q35: cannot reopen CD <path>: <error>` | Restoring a snapshot could not reopen the saved CD image; the drive is left empty. | Put the ISO back at the saved path and send `cd insert <path>` (or restore it before resuming and restart with `-r`). The machine continues without that CD. |
@@ -138,7 +138,7 @@ Exit status of `superfast`: `0` normal stop or guest power-off, `1` load/restore
 | `suspend: refusing to replace <path>` | The destination is not a regular file (directory, symlink, device, FIFO), or is one of the machine's own disk/vars/firmware/CD/CD2 files, or is an existing file that is not a valid snapshot. | Choose a new/other path ending in `.snap`; never overwrite `disk.img`, `vars.fd`, the firmware or a CD. To overwrite an existing checkpoint it must be a valid snapshot file. |
 | `suspend: guest serial transfer still busy` | The COM2 guest channel (clipboard/drop/share) did not become idle within about 5 seconds. | Wait and retry; if a guest agent is stuck sending a frame, restart guest tools/Windows. |
 | `suspend: CPUs did not stop` | The vCPUs did not reach a safe park point within about 10 seconds; the machine is thawed and keeps running. | Try again when the guest is less busy; if persistent, force stop/cold boot the test copy and report with the log. |
-| `suspended to <path>` | Success: all state was flushed and saved; `superfast` exits with status 5. | Start a new `superfast` with the **same** original arguments plus `-r <path>` (before the positional image). Cumpute's hidden checkpoint Suspend is not wired; its visible Suspend uses `sleep`/ACPI S4 instead. |
+| `suspended to <path>` | Success: all state was flushed and saved; `superfast` exits with status 5. | Start a new `superfast` with the **same** original arguments plus `-r <path>` (before the positional image). Essplode's hidden checkpoint Suspend is not wired; its visible Suspend uses `sleep`/ACPI S4 instead. |
 | `suspend failed: <path> (check path, disk and free space)` | Saving/flushing failed (destination write, disk/vars flush, describe, allocation, or snapshot close/rename); the machine is thawed and continues running. | Check free space on the destination volume and the disk, folder permissions, and disk health; remove a stale `.part.*` file if needed; retry. |
 | `resume refused: <reason> differs` | The snapshot does not match the current machine. `<reason>` is one of: `format version`, `RAM size`, `CPU count`, `disk path, size, identity or modification time`, `firmware variables path`, `machine configuration or device support`. | Resume with the original `-p`, `-m`, `-a`, `-n`, `-g`, `-f`/`-v`/`-d`/`-c` and the exact same disk and vars files. Do not boot, touch, copy, resize or move the disk/vars between suspend and resume. Put back the original files and retry; if the machine shape changed, cold boot instead. |
 | `cannot restore machine from <path>` | The snapshot could not be opened, parsed, read or completed: missing/unreadable file, wrong magic, truncated/corrupt records, missing `complete` marker, incompatible machine, or a device/RAM restore failure. Exit 1. | Check the path and file; if the preceding line says `resume refused`, fix the mismatch. Otherwise the snapshot is damaged/incomplete: resume from a newer checkpoint or cold boot; never trust a file missing its final marker. |
@@ -167,7 +167,7 @@ informational; only the first rows are failures.
 
 | Message | Meaning | What to do |
 |---|---|---|
-| `sound: <n> holes in what Windows sent, last second` | Windows' HD Audio stream contained silence gaps of roughly 2–200 ms (the emulator saw exact zeros where a sound was playing). This is a guest-side gap, not a late Mac callback. | If audible, check guest CPU load/audio apps and the Windows HDA driver; save a WAV with `sound file.wav` to confirm. Update guest tools/driver in a test copy. |
+| `sound: <n> holes in what Windows sent, last second` | Windows' HD Audio stream contained silence gaps of roughly 2–200 ms (the emulator saw exact zeros where an audible sound was playing). This is a guest-side gap, not a late Mac callback. | If audible, check guest CPU load/audio apps and the Windows HDA driver; save a WAV with `sound file.wav` to confirm. Update guest tools/driver in a test copy. |
 | `sound: <n> repeated 5 ms blocks, last second` | The same non-silent 5 ms block was sent twice in a row: Windows' sound engine repeated a buffer. | Usually a guest audio/driver or CPU starvation glitch; check guest load and update/reinstall the audio guest driver (Guest Tools). Audible stutter/repeat confirms it. |
 | `sound: the Mac asked for more after <n> ms` | The Mac's audio callback was late (more than 25 ms on the AudioQueue path or 40 ms on the AudioUnit path). | The host was overloaded or the audio device stalled. Close heavy apps, check output device/Bluetooth, ensure the VM is not competing with another VM; the guest may hear gaps. Try `AQ=1` (AudioQueue) or `HDA_DUMP=file` to compare. |
 | `sound: the Mac would not take 5 ms buffers` | CoreAudio rejected the requested 5 ms hardware buffer size; playback continues with the device's default size. | Usually harmless and can be ignored. If sound is choppy, check the output device/sample rate or try `AQ=1`. |

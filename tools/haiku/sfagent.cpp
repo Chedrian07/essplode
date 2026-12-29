@@ -1,4 +1,4 @@
-// Superfast / Cumpute guest agent for Haiku (64-bit).
+// Superfast / Essplode guest agent for Haiku (64-bit).
 // Talks the COM2 guest-tools framing protocol (src/guest.h) on /dev/ports/pc_serial1.
 //
 // Supported:
@@ -268,7 +268,7 @@ static void
 Notify(const char* title, const std::string& text, bool error = false)
 {
     BNotification n(error ? B_ERROR_NOTIFICATION : B_INFORMATION_NOTIFICATION);
-    n.SetGroup("Cumpute");
+    n.SetGroup("Essplode");
     n.SetTitle(title);
     n.SetContent(text.c_str());
     n.Send();

@@ -5,11 +5,11 @@
 # uses; superfast also makes it itself when a -v file is missing or empty). A DEST that already exists
 # and is not empty is left untouched, so a machine's vars are never overwritten. Template search: if
 # FIRMWARE is set, only $FIRMWARE/edk2-i386-vars.fd; else /opt/homebrew/share/qemu/edk2-i386-vars.fd,
-# then a Cumpute.app bundle's copy. The result is made writable.
+# then an Essplode.app bundle's copy. The result is made writable.
 set -eu
 [ $# -eq 1 ] || { echo "usage: sh tools/make-vars.sh DEST" >&2; exit 2; }
 dest=$1
-expand() { # a leading ~ or ~/ only, as Cumpute's resolveInputPath expands
+expand() { # a leading ~ or ~/ only, as Essplode's resolveInputPath expands
     case $1 in
     "~") printf '%s\n' "$HOME" ;;
     "~/"*) printf '%s/%s\n' "$HOME" "${1#~/}" ;;
@@ -23,7 +23,7 @@ if [ -n "${FIRMWARE-}" ]; then
     fwdir=$(expand "$FIRMWARE"); fwdir=${fwdir%/}
     [ -s "$fwdir/edk2-i386-vars.fd" ] && template=$fwdir/edk2-i386-vars.fd
 else
-    for d in /opt/homebrew/share/qemu /Applications/Cumpute.app/Contents/Resources "$HOME/Applications/Cumpute.app/Contents/Resources"; do
+    for d in /opt/homebrew/share/qemu /Applications/Essplode.app/Contents/Resources "$HOME/Applications/Essplode.app/Contents/Resources" /Applications/Cumpute.app/Contents/Resources; do
         if [ -s "$d/edk2-i386-vars.fd" ]; then template=$d/edk2-i386-vars.fd; break; fi
     done
 fi

@@ -2,6 +2,7 @@
 # mic.sh NAME BINARY windows|linux|ubuntu|fedora: test that the emulated microphone (--mic, MIC_FILE)
 # records a 1000 Hz half-scale sine cleanly in a guest on a fresh copy of IMG and VARS.
 # Usage: IMG=... VARS=... mic.sh NAME BINARY windows|linux|ubuntu|fedora
+# WIN7=1 or VISTA=1: the image is Windows 7 or Vista, which get the devices they have drivers for (as in check.sh).
 SF=${SF:-$HOME/Library/Caches/superfast-test}; case $SF in /*) ;; *) SF=$PWD/$SF;; esac; export SF
 D=$(cd "$(dirname "$0")" && pwd)
 usage() { echo "usage: IMG=... VARS=... mic.sh NAME BINARY windows|linux|ubuntu|fedora" >&2; exit 2; }
@@ -28,14 +29,14 @@ case $IMG in /*) ;; *) IMG=$SF/$IMG;; esac
 case $VARS in /*) ;; *) VARS=$SF/$VARS;; esac
 
 cd "$SF" || exit 1
-ps -axo args= | awk '{print $1}' | grep -qE '^(win|win11)/superfast$|Cumpute\.app/Contents/MacOS/superfast$'
+ps -axo args= | grep -qE '^(win|win11)/superfast |^/([^ ]| [^-])*\.app/Contents/MacOS/superfast '
 case $? in
   0) echo "A Windows machine is running: not starting a test VM" >&2; exit 1;;
   1) ;;
   *) echo "Cannot check running machines" >&2; exit 1;;
 esac
 
-C=build/$N.ctl; L=build/$N.txt; H=$PWD/build/$N.share; pcm=$PWD/build/$N.mic.pcm; iso=$PWD/build/$N.cd.iso; vp=
+C=build/$N.ctl; L=build/$N.txt; H=$PWD/build/$N.share; pcm=$PWD/build/$N.mic.pcm; iso=$PWD/build/$N.cd.iso; cd=$PWD/build/$N.cd; vp=
 tree() { for q in $(pgrep -P "$1"); do tree "$q"; done; kill -9 "$1" 2>/dev/null; }
 put() { [ -p "$C" ] && [ ! -s "build/$N.exit" ] && printf '%s\n' "$1" 1<> "$C"; }
 cleanup() {
@@ -46,7 +47,7 @@ cleanup() {
     kill -0 "$vp" 2>/dev/null && tree "$vp"
   fi
   pkill -9 -f -- "-d win/$N\.img( |\$)" 2>/dev/null
-  rm -rf "$H" "$pcm" "$iso" "$C"
+  rm -rf "$H" "$pcm" "$iso" "$cd" "$C"
   [ -n "$KEEP" ] || rm -f "win/$N.img" "win/$N.fd"
 }
 trap cleanup EXIT; trap 'exit 130' INT; trap 'exit 143' TERM HUP
@@ -68,10 +69,15 @@ with open(sys.argv[1], 'wb') as f:
     f.write(buf)
 PY
 
-hdiutil makehybrid -quiet -iso -joliet -default-volume-name SFMIC -o "$iso" "$D/mic-cd" || exit 1
+# The disc also gets the C# of t.ps1 as a program of its own, for Vista, which has a compiler but no PowerShell.
+rm -rf "$cd"; cp -R "$D/mic-cd" "$cd" || exit 1
+sed -n "/^\$code = @'/,/^'@/p" "$D/mic-cd/t.ps1" | sed '1d;$d' > "$cd/t.cs"
+[ -s "$cd/t.cs" ] || { echo "mic.sh: no C# found in t.ps1" >&2; exit 1; }
+hdiutil makehybrid -quiet -iso -joliet -default-volume-name SFMIC -o "$iso" "$cd" || exit 1
 
 if [ "$os" = windows ]; then
   E="MIC_FILE=$pcm${EXTRA:+ $EXTRA}"
+  if [ "${VISTA:-0}" = 1 ]; then E="UHCI=1 NIC=82573 $E"; export P=2; elif [ "${WIN7:-0}" = 1 ]; then E="UHCI=1 $E"; fi
   WFLAGS='-a --mic -n'
 else
   mkdir -p "$H"

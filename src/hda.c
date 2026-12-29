@@ -23,7 +23,7 @@ typedef struct {
     u8 amp[2], pin, tag, unsol;
     int gain[2];
 } Adc;
-int hda_xp, hda_mic;
+int hda_xp, hda_mic, hda_vista;
 static Codec codec;
 static Adc adc;
 static void amp(int ch, u8 v) { // 0..64, 1 dB steps, or for XP an AD1983's 0..31, 1.5 dB steps
@@ -31,15 +31,19 @@ static void amp(int ch, u8 v) { // 0..64, 1 dB steps, or for XP an AD1983's 0..3
     int top = hda_xp ? 31 : 64;
     codec.gain[ch] = v & 128 ? 0 : v >= top ? 32768 : 32768 * pow(10, (v - top) * (hda_xp ? 1.5 : 1) / 20.);
 }
-static void adc_amp(int ch, u8 v) { // 0..70, 1 dB steps, 64 is 0 dB: Windows starts 6 dB below the top
+/* 1 dB steps up to +6 dB: 0..70, 64 is 0 dB, where Windows 7 and later start. Vista starts at half of the range,
+ * so it gets a short one, 0..12, with 0 dB in the middle. */
+static u8 adc_unity(void) { return hda_vista ? 6 : 64; }
+static void adc_amp(int ch, u8 v) {
     adc.amp[ch] = v;
-    adc.gain[ch] = v & 128 ? 0 : v == 64 ? 32768 : 32768 * pow(10, ((v > 70 ? 70 : v) - 64) / 20.);
+    int up = (v > adc_unity() + 6 ? adc_unity() + 6 : v) - adc_unity();
+    adc.gain[ch] = v & 128 ? 0 : !up ? 32768 : 32768 * pow(10, up / 20.);
 }
 static void codec_reset(void) {
     codec = (Codec){.pin = 0x40, .fmt = 0x11};
     adc = (Adc){.pin = 0x20, .fmt = 0x11};
     amp(0, hda_xp ? 31 : 64), amp(1, hda_xp ? 31 : 64);
-    adc_amp(0, 64), adc_amp(1, 64);
+    adc_amp(0, adc_unity()), adc_amp(1, adc_unity());
 }
 static u32 param(int nid, u8 p) {
     switch (nid) {
@@ -72,7 +76,7 @@ static u32 param(int nid, u8 p) {
         if (!hda_mic) break;
         if (p == 9) return 0x10011b; // audio input, connection list, own formats and input amplifier, stereo
         if (p == 10 || p == 11) return param(1, p);
-        if (p == 13) return 0x80034640;
+        if (p == 13) return hda_vista ? 0x80030c06 : 0x80034640;
         if (p == 14) return 1;
         break;
     case 5:
@@ -1152,7 +1156,9 @@ void hda_save(Snap *s) {
     SNAP_PUT(s, "hda.unsol", u);
     if (hda_mic) {
         AdcSnap a = {.fmt = adc.fmt, .pin = adc.pin, .tag = adc.tag, .unsol = adc.unsol, .amp = {adc.amp[0], adc.amp[1]}};
+        u32 range = hda_vista;
         SNAP_PUT(s, "hda.adc", a);
+        SNAP_PUT(s, "hda.range", range);
     }
     SNAP_PUT(s, "hda.regs", r);
     SNAP_PUT(s, "hda.codec", c);
@@ -1182,9 +1188,12 @@ void hda_load(Snap *s) {
         codec.unsol = u.unsol, codec.unsol_pin = u.unsol_pin;
         amp(0, c.amp[0]), amp(1, c.amp[1]);
     }
+    u32 range = 0; // files from before the short range: the guest knows the long one until it restarts
+    SNAP_GET(s, "hda.range", range);
+    hda_vista = range != 0;
     adc = (Adc){.pin = 0x20, .fmt = 0x11};
-    adc_amp(0, 64), adc_amp(1, 64);
-    AdcSnap a = {.fmt = 0x11, .pin = 0x20, .amp = {64, 64}};
+    adc_amp(0, adc_unity()), adc_amp(1, adc_unity());
+    AdcSnap a = {.fmt = 0x11, .pin = 0x20, .amp = {adc_unity(), adc_unity()}};
     if (SNAP_GET(s, "hda.adc", a) || snap_get(s, "hda.adc", &a, offsetof(AdcSnap, amp))) {
         adc.fmt = a.fmt, adc.pin = a.pin, adc.tag = a.tag, adc.unsol = a.unsol;
         adc_amp(0, a.amp[0]), adc_amp(1, a.amp[1]);

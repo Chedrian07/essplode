@@ -237,6 +237,72 @@ static void pixels(void) {
                 }
         }
     }
+    for (u32 i = 0, bad = 0; i < 1 << 24; i += 256) { // each of the 24-bit depths survives being a float
+        u32 v[256], w[256];
+        float z[256];
+        u8 st[256];
+        for (u32 k = 0; k < 256; k++)
+            v[k] = (i + k) | k << 24;
+        split_zs(45, (u8 *)v, z, st, 256), join_zs(45, (u8 *)w, z, st, 256);
+        if (memcmp(v, w, sizeof v) && !bad++)
+            T(!"a 24-bit depth changed");
+    }
+    // Depth and stencil share a texel in memory: both ways, whole and in part, with rows longer than their texels.
+    for (int f = 0; f < 2; f++) {
+        u32 fmt = f ? 20 : 45, n = f ? 8 : 4, p, q;
+        Res *t = mkres(fmt, 0x40, 5, 3, 1, 1, 1), *l = mkres(fmt, 0, 5, 3, 1, 1, 1);
+        T(t && l);
+        if (!t || !l)
+            continue;
+        u8 *m = lin_memory(l), was[1024];
+        sf_layout(&l->d, 0, &p, &q);
+        memset(m, 0xaa, 1024);
+        for (u32 y = 0; y < 3; y++)
+            for (u32 x = 0; x < 5; x++) {
+                u32 i = y * 5 + x, *v = (u32 *)(m + y * p + x * n), s = 0x11 * i + 1;
+                float z = (float)i / 14;
+                if (f)
+                    memcpy(v, &z, 4), v[1] = s;
+                else
+                    v[0] = (i == 14 ? 0xffffff : i == 1 ? 1 : i * 1198372) | s << 24;
+            }
+        memcpy(was, m, 1024);
+        copy(t, 0, 0, 0, 0, l, 0, 0, 0, 0, 0, 0, 0);
+        u64 at = serial;
+        wait_for(at);
+        for (u32 y = 0; y < 3; y++)
+            memset(m + y * p, 0, 5 * n);
+        copy(l, 0, 0, 0, 0, t, 0, 0, 0, 0, 0, 0, 0);
+        at = serial;
+        wait_for(at);
+        T(!memcmp(m, was, 1024)); // every bit, also between the rows
+        memset(m, 0xaa, 1024);
+        copy(l, 0, 1, 1, 0, t, 0, 2, 0, 0, 2, 2, 1);
+        at = serial;
+        wait_for(at);
+        for (u32 y = 0; y < 3; y++)
+            for (u32 x = 0; x < 5; x++) {
+                int in = y >= 1 && x >= 1 && x < 3;
+                T(in ? !memcmp(m + y * p + x * n, was + (y - 1) * p + (x + 1) * n, n) : m[y * p + x * n] == 0xaa);
+            }
+        add_clear(t->t, -1, 3, (double[]){0.5, 0x5a, 0, 0});
+        copy(l, 0, 0, 0, 0, t, 0, 0, 0, 0, 0, 0, 0);
+        at = serial;
+        wait_for(at);
+        // the other layout, with texels of another size, is refused both ways
+        Res *o = mkres(f ? 45 : 20, 0x40, 5, 3, 1, 1, 1);
+        T(o != nil);
+        if (o) {
+            memcpy(was, m, 1024);
+            add_clear(o->t, -1, 3, (double[]){0.25, 1, 0, 0});
+            copy(l, 0, 0, 0, 0, o, 0, 0, 0, 0, 0, 0, 0);
+            copy(o, 0, 0, 0, 0, l, 0, 0, 0, 0, 0, 0, 0);
+            at = serial;
+            wait_for(at);
+            T(!memcmp(m, was, 1024));
+        }
+        T(f ? ((u32 *)m)[0] == 0x3f000000 && ((u32 *)m)[1] == 0x5a : *(u32 *)m == 0x5a800000);
+    }
     // BGRA sRGB sampling order and writing
     {
         Res *r = mkres(90, 0x28, 4, 4, 1, 1, 1);

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Windows 7 with Service Pack 1, 64-bit: Cumpute puts this on the setup disc. An edition that is not on the disc makes setup ask.
+<!-- Windows 7 with Service Pack 1, 64-bit: Essplode puts this on the setup disc. An edition that is not on the disc makes setup ask.
      No product key: Windows runs its trial period until one is entered. -->
 <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
   <settings pass="windowsPE">

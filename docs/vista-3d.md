@@ -1,7 +1,7 @@
 # Windows Vista SP1 or SP2 64-bit: the display driver
 
 **Only 64-bit Vista with Service Pack 1 or 2 is supported**; it was tested with SP2. The first release (no service pack) does not start
-from UEFI firmware, which is all that Cumpute has for it, and 32-bit Windows is not supported at all. `setup6.cmd` refuses both.
+from UEFI firmware, which is all that Essplode has for it, and 32-bit Windows is not supported at all. `setup6.cmd` refuses both.
 
 The Windows 7 sources (docs/win7-3d.md) built with `SF_VISTA` as well: WDDM 1.0, DDI 0x1053, `NTamd64.6.0`, no GDI
 acceleration (`DxgkDdiRenderKm` is WDDM 1.1).
@@ -20,7 +20,7 @@ In the guest, `setup.cmd` on the disc installs everything on Vista: driver, gues
 - Works, with the guest tools running: the screen follows the window's size, with glass on too (1600x900, 1000x700,
   1280x800), in about 2 to 3 seconds, also through 13 quick changes in a row, and the pointer lands exactly. Without the
   tools Vista keeps the size it had, as Windows 10 does.
-- Works: Cumpute's suspend and resume with glass on.
+- Works: Essplode's suspend and resume with glass on.
 - Works: glass for 45 minutes (2026-12-22), 32 of them with windows opening, Flip 3D and resizes on repeat; `dwm.exe` stayed up and
   the Application log had no errors.
 - Not tested: games, other Direct3D programs.

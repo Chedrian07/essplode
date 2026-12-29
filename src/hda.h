@@ -3,6 +3,7 @@
 #include "cpu.h"
 #include "snap.h"
 extern int hda_xp; // the codec looks like an AD1983, one of the few that Windows XP x64 has a driver for
+extern int hda_vista; // the microphone's level has a range that suits Windows Vista
 extern int hda_mic; // add an ADC (node 4) and mic jack (node 5) to the standard codec
 void hda_reset(CPU *c);
 void hda_save(Snap *s);

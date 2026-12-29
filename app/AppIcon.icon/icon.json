@@ -12,8 +12,8 @@
    "appearance": "dark",
    "value": {
     "linear-gradient": [
-     "srgb:0.13000,0.11500,0.18000,1.00000",
-     "srgb:0.01500,0.01500,0.02500,1.00000"
+     "srgb:0.22700,0.14100,0.43900,1.00000",
+     "srgb:0.04300,0.03900,0.06300,1.00000"
     ]
    }
   }
@@ -22,7 +22,7 @@
   {
    "layers": [
     {
-     "name": "C",
+     "name": "Star",
      "glass": false,
      "image-name-specializations": [
       {
@@ -40,8 +40,8 @@
      "position": {
       "scale": 1.0,
       "translation-in-points": [
-       15,
-       -30
+       0,
+       0
       ]
      }
     }

@@ -168,7 +168,7 @@ static const char *const ctl_help[] = {
     "cd insert PATH      load a read-only image in the first CD drive",
     "cd eject            empty the first CD drive",
     "front               put the machine's window in front of other apps' windows, without taking the keyboard",
-    "show                open the machine's window if it is still inside Cumpute (SF_INSIDE=1), else bring it forward, with the keyboard",
+    "show                open the machine's window if it is still inside Essplode (SF_INSIDE=1), else bring it forward, with the keyboard",
     "capture on|off      lock the mouse and keyboard to the machine's window, as a click there does, or let go",
     "net on | net off    plug in or unplug the network cable (NIC link up/down)",
     "cd2 insert PATH     load a read-only image in the second CD drive",
@@ -281,7 +281,7 @@ void control_loop(CPU *c) {
             audio_save(a);
         else if (!strcmp(l, "front")) // over other apps' windows, without taking the keyboard
             window_front();
-        else if (!strcmp(l, "show")) // the window, with the keyboard; it opens if it was still inside Cumpute (SF_INSIDE)
+        else if (!strcmp(l, "show")) // the window, with the keyboard; it opens if it was still inside Essplode (SF_INSIDE)
             window_show();
         else if (!strcmp(l, "capture")) { // capture on|off: the mouse and keyboard, as a click in the window does
             if (!strcmp(a, "on") || !strcmp(a, "off"))

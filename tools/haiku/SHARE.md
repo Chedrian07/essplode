@@ -1,6 +1,6 @@
 # Mac folders in Haiku
 
-`sfshare` shows the folders you share with the machine (Settings > Sharing in Cumpute, or `SHARE=` for the plain
+`sfshare` shows the folders you share with the machine (Settings > Sharing in Essplode, or `SHARE=` for the plain
 emulator) as a disk in Haiku. It is a small file system for Haiku's `userlandfs`, with no other dependencies.
 
 Tested in Haiku R1/beta6 (64-bit) and, for the client itself, on Linux and macOS.

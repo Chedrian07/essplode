@@ -3,7 +3,7 @@
 # copy of the Windows 11 test machine twice: apps.sh times startup and opening programs, work.sh times fixed work. The processor
 # test runs beside them on its own, natively, under Rosetta 2 and in Superfast. Every figure is the median of the rounds, with
 # the lowest and highest. Other work on the Mac spoils the numbers, so it does not start while the Mac is busy; FORCE=1 runs
-# anyway (to try the script) and says so in the table. P is the number of cores (default 6, what Cumpute gives a new machine).
+# anyway (to try the script) and says so in the table. P is the number of cores (default 6, what Essplode gives a new machine).
 D=$(cd "$(dirname "$0")" && pwd); R=$D/../..
 n=${1:-3}
 case $n in ''|*[!0-9]*|0) echo "ROUNDS is a number from 1" >&2; exit 2;; esac
@@ -48,9 +48,9 @@ for f in sorted(glob.glob('build/web-bench/work*.txt')):
     for l in open(f):
         a = l.split()
         if a and a[0] in work: add(work[a[0]], int(a[1]))
-o = ['# Cumpute benchmarks', '']
+o = ['# Essplode benchmarks', '']
 if os.environ['NOTE']: o += [os.environ['NOTE'], '']
-o += [f"{sh('sysctl', '-n', 'machdep.cpu.brand_string')}, macOS {sh('sw_vers', '-productVersion')}, Cumpute {os.environ['VER']}, {sh('date', '+%Y-%m-%d')}. "
+o += [f"{sh('sysctl', '-n', 'machdep.cpu.brand_string')}, macOS {sh('sw_vers', '-productVersion')}, Essplode {os.environ['VER']}, {sh('date', '+%Y-%m-%d')}. "
       f"Windows 11 (x86-64), {os.environ['P']} cores, 8 GB. Median of {os.environ['ROUNDS']} rounds. Other work on the Mac: at most {os.environ['MOST']} cores.", '',
       '| | median | lowest | highest |', '| --- | ---: | ---: | ---: |']
 for k, v in d.items():
@@ -60,6 +60,6 @@ for l in open('build/web-bench/cpu.txt'):
     if l.startswith('geometric mean'):
         n, r, s = map(float, l.split()[2:5])
         o += ['', f'Processor test (best of the rounds, geometric mean, lower is better): the same C code as a native ARM program {n:.0f} ms, '
-              f'as an x86-64 program under Rosetta 2 {r:.0f} ms, in Cumpute {s:.0f} ms ({s / n:.2f} times native).']
+              f'as an x86-64 program under Rosetta 2 {r:.0f} ms, in Essplode {s:.0f} ms ({s / n:.2f} times native).']
 open('build/web-bench.md', 'w').write('\n'.join(o) + '\n'); print('\n'.join(o))
 PY

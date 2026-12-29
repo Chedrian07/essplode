@@ -159,6 +159,8 @@ static NTSTATUS caps(IN_CONST_HANDLE h, IN_CONST_PDXGKARG_QUERYADAPTERINFO a) {
 #if defined SF_WIN7 && !defined SF_VISTA // with this and RenderKm, Windows 7 calls the driver WDDM 1.1 (else 1.0, and its compositor gives up)
         c->PresentationCaps.SupportKernelModeCommandBuffer = 1;
         c->PresentationCaps.AlignmentShift = 4; // the spec wants at least 2; pitches are 16-aligned
+        // 2048 << 3: beyond the width told here GDI draws with the processor, and windows open already stay black where the screen grew
+        c->PresentationCaps.MaxTextureWidthShift = c->PresentationCaps.MaxTextureHeightShift = 3;
 #endif
         c->MaxQueuedFlipOnVSync = 1;
         c->FlipCaps.FlipOnVSyncMmIo = 1;

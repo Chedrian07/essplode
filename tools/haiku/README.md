@@ -1,6 +1,6 @@
-# Cumpute Guest Agent for Haiku
+# Essplode Guest Agent for Haiku
 
-`sfagent` connects Haiku (64-bit) to Cumpute's guest-tools channel on
+`sfagent` connects Haiku (64-bit) to Essplode's guest-tools channel on
 COM2 (`/dev/ports/pc_serial1`) using the same framing protocol as Windows and
 Linux (`src/guest.h`).
 

@@ -42,7 +42,7 @@ devices, and Windows XP.
 - **Never run these while a machine you use is running.** Every script refuses to start if this matches:
 
   ```sh
-  pgrep -qf "^win(11)?/superfast |Cumpute.app/Contents/MacOS/superfast"
+  pgrep -qf "^win(11)?/superfast |^/.*\.app/Contents/MacOS/superfast "
   ```
 
   Check it yourself before running anything: test VMs compete with it for the Mac.

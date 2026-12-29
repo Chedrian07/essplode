@@ -5,7 +5,7 @@ Usage: python3 tools/perf/jitsum.py LOG [LOG2]
        python3 tools/perf/jitsum.py --all LOG
 
 A log can hold several runs separated by lines starting with "== started"
-(build/windows.log, a Cumpute machine's log.txt, a test run's build/NAME.txt).
+(build/windows.log, an Essplode machine's log.txt, a test run's build/NAME.txt).
 Without --all only the last run is summarized, or the whole file if it has no
 "== started" line. With two logs the last run of each is printed side by side
 with the percent change from the first log to the second.

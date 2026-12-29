@@ -24,7 +24,7 @@ if [ -n "$DISKARG" ]; then
   case $DISKARG in /*) ;; *) DISKARG=$PWD/$DISKARG ;; esac
   [ -f "$DISKARG" ] || die "disk not found: $DISKARG"
 fi
-ps -axo args= | awk '{print $1}' | grep -qE '^(win|win11)/superfast$|Cumpute\.app/Contents/MacOS/superfast$'
+ps -axo args= | grep -qE '^(win|win11)/superfast |^/([^ ]| [^-])*\.app/Contents/MacOS/superfast '
 case $? in
   0) echo "A Windows machine is running: not starting a test VM" >&2; exit 1 ;;
   1) ;;

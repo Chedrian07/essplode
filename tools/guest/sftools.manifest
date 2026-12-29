@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Cumpute.GuestTools" version="1.0.0.0" processorArchitecture="amd64"/>
-  <description>Cumpute Guest Tools</description>
+  <assemblyIdentity type="win32" name="Essplode.GuestTools" version="1.0.0.0" processorArchitecture="amd64"/>
+  <description>Essplode Guest Tools</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>

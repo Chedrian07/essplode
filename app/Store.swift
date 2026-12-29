@@ -24,11 +24,11 @@ enum LoginItem {
         if enabled {
             if item.status == .enabled { return }
             if item.status == .requiresApproval {
-                throw CumputeError.message("Turn Cumpute on in System Settings > General > Login Items to start machines at login.")
+                throw EssplodeError.message("Turn Essplode on in System Settings > General > Login Items to start machines at login.")
             }
             try item.register()
             if item.status == .requiresApproval {
-                throw CumputeError.message("Turn Cumpute on in System Settings > General > Login Items to start machines at login.")
+                throw EssplodeError.message("Turn Essplode on in System Settings > General > Login Items to start machines at login.")
             }
         } else {
             if item.status == .notRegistered || item.status == .notFound { return }
@@ -54,7 +54,7 @@ struct GuestToolsSteps {
             steps = ["Open the disc in Files.", "Copy its linux folder to your home folder.", "Open a terminal and type:"]
             text = "\(disc) Open it in Files, copy its linux folder to your home folder, then open a terminal and type:"
             commands = "sudo sh ~/linux/install.sh $USER"
-            note = "Log out and back in when it has finished. A machine that Cumpute installed has the tools already: this updates them."
+            note = "Log out and back in when it has finished. A machine that Essplode installed has the tools already: this updates them."
         } else if MachineStore.isXP(os) {
             steps = ["In Windows XP, open drive D: and double-click sftools.exe.", "Open its xp folder and double-click setupxp.exe. Choose Continue Anyway when Windows warns about the display driver.", "Restart Windows. Do not run setup.cmd: it is for newer versions of Windows."]
             text = "\(disc) In Windows XP, open drive D: and double-click sftools.exe. Then open its xp folder, double-click setupxp.exe, choose Continue Anyway when Windows warns about the display driver, and restart. Do not run setup.cmd: it is for newer versions of Windows."
@@ -81,12 +81,12 @@ final class MachineStore {
         if let s = ProcessInfo.processInfo.environment["CUM_PUTE_SUPERFAST"], fm.isExecutableFile(atPath: s) {
             return URL(fileURLWithPath: s)
         }
-        throw CumputeError.message(Self.incomplete("Contents/MacOS/superfast"))
+        throw EssplodeError.message(Self.incomplete("Contents/MacOS/superfast"))
     }
 
     /// Something the app is built with is not there: for a user a broken copy, for a developer a build step left out (docs/TROUBLESHOOTING.md).
     static func incomplete(_ missing: String) -> String {
-        "This copy of Cumpute is incomplete: \((missing as NSString).lastPathComponent) is missing. Download Cumpute again and replace this copy."
+        "This copy of Essplode is incomplete: \((missing as NSString).lastPathComponent) is missing. Download Essplode again and replace this copy."
     }
 
     func guestToolsISO() throws -> URL {
@@ -94,7 +94,7 @@ final class MachineStore {
         if fm.fileExists(atPath: bundled.path) { return bundled }
         let url = Paths.repoPath.appendingPathComponent("build/driver.iso")
         guard FileManager.default.fileExists(atPath: url.path) else {
-            throw CumputeError.message(Self.incomplete(url.path))
+            throw EssplodeError.message(Self.incomplete(url.path))
         }
         return url
     }
@@ -125,7 +125,7 @@ final class MachineStore {
     func discardSuspendedState(folder: URL) throws {
         let url = suspendURL(folder: folder)
         if unlink(url.path) != 0 && errno != ENOENT {
-            throw CumputeError.message("Could not discard suspended state: \(errnoString())")
+            throw EssplodeError.message("Could not discard suspended state: \(errnoString())")
         }
         var settings = loadSettings(folder: folder)
         settings.suspended = nil
@@ -144,7 +144,7 @@ final class MachineStore {
         env["SF_NAME"] = settings.name.flatMap { $0.isEmpty ? nil : $0 }
             ?? (folder.deletingLastPathComponent().standardizedFileURL.path == Paths.repoPath.standardizedFileURL.path
                 ? ["win": "Windows 10", "win11": "Windows 11"][folder.lastPathComponent] : nil)
-            ?? folder.lastPathComponent // the window's title, as Cumpute lists it
+            ?? folder.lastPathComponent // the window's title, as Essplode lists it
         env["CUMPUTE_SUSPEND_FILE"] = suspendURL(folder: folder).path
         env["HZ"] = "\(settings.hz)"
         env["SF_DISKLIGHT"] = settings.diskLight ? "1" : "0"
@@ -178,7 +178,7 @@ final class MachineStore {
         if xp { env["XHCI"] = "0" } // Windows XP has no driver for it
         let shares = settings.shares.map { resolveShare($0, folder: folder) }
         if let invalid = shares.first(where: { $0.contains(":") }) {
-            throw CumputeError.message("Shared folder paths cannot contain a colon. Check this entry in Settings: \(invalid)")
+            throw EssplodeError.message("Shared folder paths cannot contain a colon. Check this entry in Settings: \(invalid)")
         }
         env["SF_SETTINGS"] = folder.appendingPathComponent("machine.json").path
         env["SHARE"] = shares.joined(separator: ":")
@@ -192,7 +192,7 @@ final class MachineStore {
         if let img = settings.image {
             let imageURL = resolveInputPath(img, folder: folder)
             guard fm.fileExists(atPath: imageURL.path) else {
-                throw CumputeError.message("Image not found: \(imageURL.path)")
+                throw EssplodeError.message("Image not found: \(imageURL.path)")
             }
             if !headless { args.append("-w") }
             args += ["-s", "-p", "\(settings.cores)", "-m", "\(min(settings.memory, 3072))"]
@@ -206,7 +206,7 @@ final class MachineStore {
                 firmware = ["-b", sea.vga.path, "-f", sea.bios.path]
             } else {
                 guard let fwCode = Paths.firmware("edk2-x86_64-code.fd") else {
-                    throw CumputeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
+                    throw EssplodeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
                 }
                 firmware = ["-f", fwCode.path, "-v", folder.appendingPathComponent("vars.fd").path]
             }
@@ -226,6 +226,63 @@ final class MachineStore {
             }
         }
         return LaunchPlan(binary: binary, args: args, env: env)
+    }
+
+    static let orderKey = "machineOrder"
+
+    /// Known ids in saved order, followed by any remaining ids in their incoming order.
+    static func ordered(_ ids: [String], by saved: [String]) -> [String] {
+        var seen = Set<String>()
+        let present = Set(ids)
+        var out: [String] = []
+        for id in saved where present.contains(id) && seen.insert(id).inserted {
+            out.append(id)
+        }
+        for id in ids where seen.insert(id).inserted {
+            out.append(id)
+        }
+        return out
+    }
+
+    /// Merges a new visible order into the saved list, keeping currently missing ids in place
+    /// and omitting trailing ids that were never saved and already match `defaultOrder`.
+    static func mergedOrder(visible: [String], saved: [String], defaultOrder: [String]) -> [String] {
+        let present = Set(visible)
+        var savedUnique: [String] = []
+        var savedSeen = Set<String>()
+        for id in saved where savedSeen.insert(id).inserted { savedUnique.append(id) }
+        var out: [String] = []
+        var nextVisible = 0
+        for id in savedUnique {
+            if present.contains(id) {
+                if nextVisible < visible.count {
+                    out.append(visible[nextVisible])
+                    nextVisible += 1
+                }
+            } else {
+                out.append(id)
+            }
+        }
+        if nextVisible < visible.count {
+            out.append(contentsOf: visible[nextVisible...])
+        }
+        while let last = out.last, !savedSeen.contains(last) {
+            let trimmed = Array(out.dropLast())
+            if ordered(defaultOrder, by: trimmed) == visible {
+                out = trimmed
+            } else {
+                break
+            }
+        }
+        return out
+    }
+
+    static func defaultOrder(of machines: [Machine]) -> [String] {
+        let appSupport = machines.filter(\.isAppSupport)
+            .sorted { $0.folder.lastPathComponent.localizedStandardCompare($1.folder.lastPathComponent) == .orderedAscending }
+        let repo = machines.filter { !$0.isAppSupport }
+            .sorted { ($0.folder.lastPathComponent == "win" ? 0 : 1) < ($1.folder.lastPathComponent == "win" ? 0 : 1) }
+        return (appSupport + repo).map(\.id)
     }
 
     func discoverMachines() -> [Machine] {
@@ -253,7 +310,10 @@ final class MachineStore {
             let settings = loadSettings(folder: folder)
             out.append(Machine(id: folder.path, name: title, os: os, folder: folder, isAppSupport: false, settings: settings))
         }
-        return out
+        let saved = UserDefaults.standard.stringArray(forKey: Self.orderKey) ?? []
+        guard !saved.isEmpty else { return out }
+        let byID = Dictionary(out.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return Self.ordered(out.map(\.id), by: saved).compactMap { byID[$0] }
     }
 
     func loadSettings(folder: URL) -> MachineSettings {
@@ -279,7 +339,7 @@ final class MachineStore {
         var obj: [String: Any] = [:]
         if let data = try? Data(contentsOf: url) {
             guard let dict = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw CumputeError.message("machine.json in \(folder.path) is not a settings file.")
+                throw EssplodeError.message("machine.json in \(folder.path) is not a settings file.")
             }
             obj = dict
         }
@@ -312,15 +372,15 @@ final class MachineStore {
         let disk = folder.appendingPathComponent("disk.img")
         let fd = open(disk.path, O_RDONLY | O_CLOEXEC)
         guard fd >= 0 else {
-            throw CumputeError.message("Cannot open \(disk.path): \(errnoString())")
+            throw EssplodeError.message("Cannot open \(disk.path): \(errnoString())")
         }
         if flock(fd, LOCK_EX | LOCK_NB) != 0 {
             let err = errno
             close(fd)
             if err == EWOULDBLOCK || err == EAGAIN {
-                throw CumputeError.message("The disk image \(disk.path) is in use by a running machine (perhaps started from Terminal). Shut it down first, then \(action).")
+                throw EssplodeError.message("The disk image \(disk.path) is in use by a running machine (perhaps started from Terminal). Shut it down first, then \(action).")
             }
-            throw CumputeError.message("Cannot lock \(disk.path): \(String(cString: strerror(err)))")
+            throw EssplodeError.message("Cannot lock \(disk.path): \(String(cString: strerror(err)))")
         }
         return fd
     }
@@ -391,11 +451,11 @@ final class MachineStore {
 
     private func validatedSnapshotName(_ raw: String) throws -> String {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { throw CumputeError.message("Give the snapshot a name.") }
+        guard !name.isEmpty else { throw EssplodeError.message("Give the snapshot a name.") }
         guard !name.contains("/"), !name.contains("\0"), name != ".", name != ".." else {
-            throw CumputeError.message("The snapshot name contains characters that cannot be used in a folder name.")
+            throw EssplodeError.message("The snapshot name contains characters that cannot be used in a folder name.")
         }
-        guard name.utf8.count <= 200 else { throw CumputeError.message("The snapshot name is too long.") }
+        guard name.utf8.count <= 200 else { throw EssplodeError.message("The snapshot name is too long.") }
         return name
     }
 
@@ -406,18 +466,18 @@ final class MachineStore {
         if let out, out.status == 0, fm.fileExists(atPath: dst.path) { return }
         try? fm.removeItem(at: dst)
         let cpText = out.map { $0.output.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
-        throw CumputeError.message("Could not clone \(src.lastPathComponent) as an APFS clone (\(String(cString: strerror(savedErrno)))): \(cpText.isEmpty ? "cp -c failed" : cpText)")
+        throw EssplodeError.message("Could not clone \(src.lastPathComponent) as an APFS clone (\(String(cString: strerror(savedErrno)))): \(cpText.isEmpty ? "cp -c failed" : cpText)")
     }
 
     private func makeSnapshot(folder: URL, name rawName: String, from source: URL) throws -> Snapshot {
         let name = try validatedSnapshotName(rawName)
         let dest = snapshotsDir(folder: folder).appendingPathComponent(name, isDirectory: true)
         guard !exists(dest) else {
-            throw CumputeError.message("A snapshot named \"\(name)\" already exists.")
+            throw EssplodeError.message("A snapshot named \"\(name)\" already exists.")
         }
         let snapshots = snapshotsDir(folder: folder)
         guard !isSymlink(snapshots) else {
-            throw CumputeError.message("The snapshots folder is a symbolic link.")
+            throw EssplodeError.message("The snapshots folder is a symbolic link.")
         }
         try fm.createDirectory(at: dest, withIntermediateDirectories: true)
         do {
@@ -446,10 +506,10 @@ final class MachineStore {
 
     func takeSnapshot(folder: URL, name rawName: String) throws -> Snapshot {
         if isRunningOnDisk(folder: folder) {
-            throw CumputeError.message("The machine is running. Shut it down first, then take a snapshot.")
+            throw EssplodeError.message("The machine is running. Shut it down first, then take a snapshot.")
         }
         guard fm.fileExists(atPath: folder.appendingPathComponent("disk.img").path) else {
-            throw CumputeError.message("No disk image (disk.img) to snapshot in \(folder.path).")
+            throw EssplodeError.message("No disk image (disk.img) to snapshot in \(folder.path).")
         }
         let lock = try lockDisk(folder: folder, action: "take a snapshot")
         defer { unlockDisk(lock) }
@@ -475,10 +535,10 @@ final class MachineStore {
     private func snapshotFolderChecked(folder: URL, snapshot: Snapshot) throws {
         let rootURL = snapshotsDir(folder: folder)
         guard !isSymlink(rootURL) else {
-            throw CumputeError.message("The snapshots folder is a symbolic link.")
+            throw EssplodeError.message("The snapshots folder is a symbolic link.")
         }
         guard !isSymlink(snapshot.folder) else {
-            throw CumputeError.message("That snapshot folder is a symbolic link.")
+            throw EssplodeError.message("That snapshot folder is a symbolic link.")
         }
         let lexicalRoot = rootURL.standardizedFileURL.path
         let lexicalTarget = snapshot.folder.standardizedFileURL.path
@@ -486,20 +546,20 @@ final class MachineStore {
         let target = snapshot.folder.resolvingSymlinksInPath().standardizedFileURL.path
         guard lexicalTarget.hasPrefix(lexicalRoot + "/"), !lexicalTarget.dropFirst(lexicalRoot.count + 1).contains("/"),
               target.hasPrefix(root + "/"), !target.dropFirst(root.count + 1).contains("/") else {
-            throw CumputeError.message("That snapshot is not in \(folder.appendingPathComponent("snapshots").path).")
+            throw EssplodeError.message("That snapshot is not in \(folder.appendingPathComponent("snapshots").path).")
         }
     }
 
     func restoreSnapshot(folder: URL, snapshot: Snapshot) throws {
         if isRunningOnDisk(folder: folder) {
-            throw CumputeError.message("The machine is running. Shut it down first, then restore a snapshot.")
+            throw EssplodeError.message("The machine is running. Shut it down first, then restore a snapshot.")
         }
         let lock = try lockDisk(folder: folder, action: "restore a snapshot")
         defer { unlockDisk(lock) }
         try snapshotFolderChecked(folder: folder, snapshot: snapshot)
         let srcDisk = snapshot.folder.appendingPathComponent("disk.img")
         guard fm.fileExists(atPath: srcDisk.path) else {
-            throw CumputeError.message("Snapshot \"\(snapshot.name)\" has no disk.img.")
+            throw EssplodeError.message("Snapshot \"\(snapshot.name)\" has no disk.img.")
         }
         let curDisk = folder.appendingPathComponent("disk.img")
         let curVars = folder.appendingPathComponent("vars.fd")
@@ -526,7 +586,7 @@ final class MachineStore {
             let text = errnoString()
             try? fm.removeItem(at: tmpDisk)
             if madeVars { try? fm.removeItem(at: tmpVars) }
-            throw CumputeError.message("Could not put the snapshot disk in place: \(text)")
+            throw EssplodeError.message("Could not put the snapshot disk in place: \(text)")
         }
         // The disk identity has changed even if replacing vars fails.
         defer { try? fm.removeItem(at: tmpVars) }
@@ -534,7 +594,7 @@ final class MachineStore {
         if madeVars && rename(tmpVars.path, curVars.path) != 0 {
             let text = errnoString()
             try? fm.removeItem(at: tmpVars)
-            throw CumputeError.message("The disk was restored, but vars.fd could not be put in place: \(text)")
+            throw EssplodeError.message("The disk was restored, but vars.fd could not be put in place: \(text)")
         }
         var settings = loadSettings(folder: folder)
         var changed = false
@@ -575,13 +635,13 @@ final class MachineStore {
 
     func deleteSnapshot(folder: URL, snapshot: Snapshot) throws {
         if isRunningOnDisk(folder: folder) {
-            throw CumputeError.message("The machine is running. Shut it down first, then delete a snapshot.")
+            throw EssplodeError.message("The machine is running. Shut it down first, then delete a snapshot.")
         }
         let lock = try lockDisk(folder: folder, action: "delete a snapshot")
         defer { unlockDisk(lock) }
         try snapshotFolderChecked(folder: folder, snapshot: snapshot)
         guard exists(snapshot.folder) else {
-            throw CumputeError.message("Snapshot \"\(snapshot.name)\" no longer exists.")
+            throw EssplodeError.message("Snapshot \"\(snapshot.name)\" no longer exists.")
         }
         try fm.removeItem(at: snapshot.folder)
     }
@@ -594,7 +654,7 @@ final class MachineStore {
             try fm.removeItem(atPath: path)
         }
         if mkfifo(path, 0o644) != 0 {
-            throw CumputeError.message("mkfifo \(path): \(errnoString())")
+            throw EssplodeError.message("mkfifo \(path): \(errnoString())")
         }
     }
 
@@ -639,22 +699,24 @@ final class MachineStore {
         return owner
     }
 
-    static func isCumputeProcess(_ pid: Int32) -> Bool {
+    /// A copy of this app, or one from before it was renamed: both keep their machines in the same folder.
+    static func isAppProcess(_ pid: Int32) -> Bool {
+        let names = ["Essplode", "Cumpute"]
         guard pid > 0, kill(pid, 0) == 0 else { return false }
         var pathBuf = [CChar](repeating: 0, count: 4096)
         if proc_pidpath(pid, &pathBuf, UInt32(pathBuf.count)) > 0 {
-            if URL(fileURLWithPath: String(cString: pathBuf)).lastPathComponent == "Cumpute" { return true }
+            if names.contains(URL(fileURLWithPath: String(cString: pathBuf)).lastPathComponent) { return true }
         }
         var nameBuf = [CChar](repeating: 0, count: 256)
         if proc_name(pid, &nameBuf, UInt32(nameBuf.count)) > 0 {
-            if String(cString: nameBuf) == "Cumpute" { return true }
+            if names.contains(String(cString: nameBuf)) { return true }
         }
         return false
     }
 
     func hasLiveOtherOwner(folder: URL) -> Bool {
         guard let owner = readOwnerPid(folder: folder), owner != getpid() else { return false }
-        return Self.isCumputeProcess(owner)
+        return Self.isAppProcess(owner)
     }
 
     func removePid(folder: URL) {
@@ -732,17 +794,17 @@ final class MachineStore {
 
     func createDisk(at url: URL, size: String) throws {
         guard let bytes = parseDiskSize(size), bytes <= UInt64(Int64.max) else {
-            throw CumputeError.message("Choose a disk size such as 64G (a number with K, M, G or T).")
+            throw EssplodeError.message("Choose a disk size such as 64G (a number with K, M, G or T).")
         }
         let fd = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0o644)
         guard fd >= 0 else {
-            throw CumputeError.message("Cannot create \(url.path): \(errnoString())")
+            throw EssplodeError.message("Cannot create \(url.path): \(errnoString())")
         }
         if ftruncate(fd, off_t(bytes)) != 0 {
             let text = errnoString()
             close(fd)
             try? fm.removeItem(at: url)
-            throw CumputeError.message("Cannot size \(url.path): \(text)")
+            throw EssplodeError.message("Cannot size \(url.path): \(text)")
         }
         close(fd)
     }
@@ -777,7 +839,7 @@ final class MachineStore {
 
     func createExtraDisk(folder: URL, size rawSize: String) throws -> URL {
         guard let bytes = parseDiskSize(rawSize) else {
-            throw CumputeError.message("Choose a disk size such as 64G (a number with K, M, G or T).")
+            throw EssplodeError.message("Choose a disk size such as 64G (a number with K, M, G or T).")
         }
         var url = folder.appendingPathComponent("extra-disk.img")
         var n = 2
@@ -792,30 +854,30 @@ final class MachineStore {
     func growDisk(folder: URL, size rawSize: String) throws -> UInt64 {
         let disk = diskURL(folder: folder)
         guard let want = parseDiskSize(rawSize) else {
-            throw CumputeError.message("Enter a size such as 128G (a number with K, M, G or T).")
+            throw EssplodeError.message("Enter a size such as 128G (a number with K, M, G or T).")
         }
         guard let length = off_t(exactly: want), want % 512 == 0 else {
-            throw CumputeError.message("Choose a supported disk size in multiples of 512 bytes.")
+            throw EssplodeError.message("Choose a supported disk size in multiples of 512 bytes.")
         }
         let fd = open(disk.path, O_RDWR | O_CLOEXEC)
-        guard fd >= 0 else { throw CumputeError.message("Cannot open \(disk.path): \(errnoString())") }
+        guard fd >= 0 else { throw EssplodeError.message("Cannot open \(disk.path): \(errnoString())") }
         defer { close(fd) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-            throw CumputeError.message("Cannot lock \(disk.path). Shut down any machine using it first.")
+            throw EssplodeError.message("Cannot lock \(disk.path). Shut down any machine using it first.")
         }
         var info = stat()
         guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else {
-            throw CumputeError.message("Cannot read disk image size at \(disk.path).")
+            throw EssplodeError.message("Cannot read disk image size at \(disk.path).")
         }
         let have = UInt64(info.st_size)
         if want <= have {
-            throw CumputeError.message(want == have ? "The disk is already \(diskSizeText(have)); choose a larger size." : "The new size must be larger than the current \(diskSizeText(have)).")
+            throw EssplodeError.message(want == have ? "The disk is already \(diskSizeText(have)); choose a larger size." : "The new size must be larger than the current \(diskSizeText(have)).")
         }
         guard ftruncate(fd, length) == 0 else {
-            throw CumputeError.message("Cannot grow \(disk.path): \(errnoString())")
+            throw EssplodeError.message("Cannot grow \(disk.path): \(errnoString())")
         }
         guard fstat(fd, &info) == 0, info.st_size == length else {
-            throw CumputeError.message("Growing \(disk.path) did not produce the expected size.")
+            throw EssplodeError.message("Growing \(disk.path) did not produce the expected size.")
         }
         return want
     }
@@ -828,7 +890,7 @@ final class MachineStore {
         p.standardOutput = pipe
         p.standardError = pipe
         do { try p.run() } catch {
-            throw CumputeError.message("Could not run \(path): \(error.localizedDescription)")
+            throw EssplodeError.message("Could not run \(path): \(error.localizedDescription)")
         }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
@@ -889,7 +951,7 @@ final class MachineStore {
     }
 
     /// Windows setup takes the answer file of whichever disc gets the lower drive letter, so one on the installer disc could win
-    /// over Cumpute's. The machine then gets a copy of the disc (it shares the space on APFS) whose answer file says nothing.
+    /// over Essplode's. The machine then gets a copy of the disc (it shares the space on APFS) whose answer file says nothing.
     static func withoutAnswerFile(_ iso: URL, folder: URL) throws -> URL {
         guard let found = answerFile(inISO: iso), found.length > 0, found.length <= 1 << 20 else { return iso }
         let copy = folder.appendingPathComponent("installer.iso")
@@ -939,7 +1001,7 @@ final class MachineStore {
         if b.starts(with: [0] + [UInt8](repeating: 0xff, count: 10) + [0]) {
             return "“\(name)” is a raw CD copy (.bin). Convert it to an .iso file first."
         }
-        return "“\(name)” is not a disc image Cumpute can read. Choose an .iso file."
+        return "“\(name)” is not a disc image Essplode can read. Choose an .iso file."
     }
     /// The installers for ARM computers say so in the disc's name: A64FRE on Microsoft's, arm64 or aarch64 on Linux ones.
     static func isARMDisc(_ url: URL) -> Bool {
@@ -953,7 +1015,7 @@ final class MachineStore {
         if let kind = archiveKind(b) { return "“\(name)” is \(kind), not a disk image. Unpack it first, then choose the image inside." }
         let other: [(String, [UInt8])] = [("QEMU (qcow2)", [0x51, 0x46, 0x49, 0xfb]), ("VMware (vmdk)", Array("KDMV".utf8)), ("Hyper-V (vhdx)", Array("vhdxfile".utf8)),
                                           ("VirtualBox (vdi)", Array("<<< ".utf8))]
-        if let o = other.first(where: { b.starts(with: $0.1) }) { return "“\(name)” is a \(o.0) disk. Cumpute needs a raw disk image." }
+        if let o = other.first(where: { b.starts(with: $0.1) }) { return "“\(name)” is a \(o.0) disk. Essplode needs a raw disk image." }
         let size = (try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path)[.size] as? UInt64) ?? 0
         return size == 0 || size % 512 != 0 ? "“\(name)” is not a disk image: its size is not a whole number of 512-byte sectors." : nil
     }
@@ -1036,7 +1098,7 @@ final class MachineStore {
         }
         out = String(out.prefix(63))
         while out.hasSuffix("-") { out.removeLast() }
-        return out.isEmpty ? "cumpute" : out
+        return out.isEmpty ? "essplode" : out
     }
 
     static func sanitizedTimeZone(_ raw: String = TimeZone.current.identifier) -> String {
@@ -1128,11 +1190,11 @@ final class MachineStore {
 
     private func copyTreeCloned(_ src: URL, _ dst: URL) throws {
         var st = stat()
-        guard lstat(src.path, &st) == 0 else { throw CumputeError.message("Cannot read \(src.path): \(errnoString())") }
+        guard lstat(src.path, &st) == 0 else { throw EssplodeError.message("Cannot read \(src.path): \(errnoString())") }
         let mode = Int(st.st_mode) & 0o170000
         if mode == 0o040000 {
             guard mkdir(dst.path, 0o755) == 0 else {
-                throw CumputeError.message("Cannot create \(dst.path): \(errnoString())")
+                throw EssplodeError.message("Cannot create \(dst.path): \(errnoString())")
             }
             let items = try fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil, options: [])
             for item in items {
@@ -1152,13 +1214,13 @@ final class MachineStore {
             try fm.copyItem(at: src, to: dst)
             return
         }
-        throw CumputeError.message("Could not clone \(src.lastPathComponent): \(String(cString: strerror(err)))")
+        throw EssplodeError.message("Could not clone \(src.lastPathComponent): \(String(cString: strerror(err)))")
     }
 
     func duplicateMachine(folder source: URL) throws -> Machine {
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: source.path, isDirectory: &isDir), isDir.boolValue else {
-            throw CumputeError.message("The machine folder no longer exists: \(source.path)")
+            throw EssplodeError.message("The machine folder no longer exists: \(source.path)")
         }
         let disk = source.appendingPathComponent("disk.img")
         var lock: Int32?
@@ -1180,7 +1242,7 @@ final class MachineStore {
                 break
             }
             if errno != EEXIST {
-                throw CumputeError.message("Cannot create \(url.path): \(errnoString())")
+                throw EssplodeError.message("Cannot create \(url.path): \(errnoString())")
             }
             n += 1
         }
@@ -1220,13 +1282,13 @@ final class MachineStore {
 
     func createMachine(name rawName: String, os: String, isoPath: String, diskSize: String, password: String? = nil, user chosenUser: String? = nil, edition: String? = nil) throws -> Machine {
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { throw CumputeError.message("Give the machine a name.") }
+        guard !name.isEmpty else { throw EssplodeError.message("Give the machine a name.") }
         guard !name.contains("/") && !name.contains(":") && name != "." && name != ".." else {
-            throw CumputeError.message("The machine name contains characters that cannot be used in a folder name.")
+            throw EssplodeError.message("The machine name contains characters that cannot be used in a folder name.")
         }
         let folder = Paths.machinesDir.appendingPathComponent(name, isDirectory: true)
-        if fm.fileExists(atPath: folder.path) { throw CumputeError.message("A machine named \"\(name)\" already exists.") }
-        if Self.isARMDisc(URL(fileURLWithPath: (isoPath as NSString).expandingTildeInPath)) { throw CumputeError.message("That installer is for ARM computers. Get the 64-bit PC version (x64 or amd64).") }
+        if fm.fileExists(atPath: folder.path) { throw EssplodeError.message("A machine named \"\(name)\" already exists.") }
+        if Self.isARMDisc(URL(fileURLWithPath: (isoPath as NSString).expandingTildeInPath)) { throw EssplodeError.message("That installer is for ARM computers. Get the 64-bit PC version (x64 or amd64).") }
         if Self.isFedora(os) {
             return try createFedoraMachine(name: name, os: os, isoPath: isoPath, diskSize: diskSize, password: password, user: chosenUser, folder: folder)
         }
@@ -1240,72 +1302,72 @@ final class MachineStore {
             return try createXPMachine(name: name, os: os, isoPath: isoPath, diskSize: diskSize, folder: folder)
         }
         let isoURL = URL(fileURLWithPath: (isoPath as NSString).expandingTildeInPath).standardizedFileURL
-        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw CumputeError.message("Choose a Windows ISO.") }
-        if let problem = Self.discProblem(isoURL) { throw CumputeError.message(problem) }
+        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw EssplodeError.message("Choose a Windows ISO.") }
+        if let problem = Self.discProblem(isoURL) { throw EssplodeError.message(problem) }
         let detected = Self.detectISO(isoURL)
         if detected.family == "windowsxp-32" {
-            throw CumputeError.message("That is a 32-bit Windows XP disc (\"\(detected.label)\"). Only Windows XP Professional x64 Edition is supported.")
+            throw EssplodeError.message("That is a 32-bit Windows XP disc (\"\(detected.label)\"). Only Windows XP Professional x64 Edition is supported.")
         }
         if detected.family == "windowsxp" {
-            throw CumputeError.message("That looks like a Windows XP disc (\"\(detected.label)\"). Choose another ISO or switch the system to Windows XP x64.")
+            throw EssplodeError.message("That looks like a Windows XP disc (\"\(detected.label)\"). Choose another ISO or switch the system to Windows XP x64.")
         }
         if detected.family == "ubuntu" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like an Ubuntu installer ISO\(label). Choose a Windows ISO or switch OS to Ubuntu.")
+            throw EssplodeError.message("That looks like an Ubuntu installer ISO\(label). Choose a Windows ISO or switch OS to Ubuntu.")
         }
         if detected.family == "fedora" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Fedora installer ISO\(label). Choose a Windows ISO or switch OS to Fedora.")
+            throw EssplodeError.message("That looks like a Fedora installer ISO\(label). Choose a Windows ISO or switch OS to Fedora.")
         }
         if detected.family == "fedora-other" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Fedora installer ISO\(label). Choose a Windows ISO.")
+            throw EssplodeError.message("That looks like a Fedora installer ISO\(label). Choose a Windows ISO.")
         }
         if detected.family == "haiku" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Haiku installer ISO\(label). Choose a Windows ISO or switch OS to Haiku.")
+            throw EssplodeError.message("That looks like a Haiku installer ISO\(label). Choose a Windows ISO or switch OS to Haiku.")
         }
         let windows7 = Self.isWindows7(os)
         if detected.family == "windows7-32" {
-            throw CumputeError.message("That is a 32-bit Windows 7 disc (\"\(detected.label)\"). Choose a 64-bit one.")
+            throw EssplodeError.message("That is a 32-bit Windows 7 disc (\"\(detected.label)\"). Choose a 64-bit one.")
         }
         if detected.family == "windows7" && !windows7 {
-            throw CumputeError.message("That looks like a Windows 7 disc (\"\(detected.label)\"). Choose another ISO or switch the system to Windows 7.")
+            throw EssplodeError.message("That looks like a Windows 7 disc (\"\(detected.label)\"). Choose another ISO or switch the system to Windows 7.")
         }
         let vista = Self.isVista(os)
         if detected.family == "windowsvista-32" {
-            throw CumputeError.message("That is a 32-bit Windows Vista disc (\"\(detected.label)\"). Choose a 64-bit one with Service Pack 1 or 2.")
+            throw EssplodeError.message("That is a 32-bit Windows Vista disc (\"\(detected.label)\"). Choose a 64-bit one with Service Pack 1 or 2.")
         }
         if detected.family == "windowsvista" && !vista {
-            throw CumputeError.message("That looks like a Windows Vista disc (\"\(detected.label)\"). Choose another ISO or switch the system to Windows Vista.")
+            throw EssplodeError.message("That looks like a Windows Vista disc (\"\(detected.label)\"). Choose another ISO or switch the system to Windows Vista.")
         }
         if let edition, WindowsEdition.setupKeys[edition] == nil {
-            throw CumputeError.message("Cumpute installs Windows Home or Windows Pro, not \(edition).")
+            throw EssplodeError.message("Essplode installs Windows Home or Windows Pro, not \(edition).")
         }
         var image: WindowsEdition? // which one to install; nil leaves the answer file's own choice, Pro by name
         if !vista && !windows7 {
             let found = WindowsDisc.editions(isoURL)
             image = [edition, WindowsEdition.pro, WindowsEdition.home].compactMap { $0 }.lazy.compactMap { id in found.first { $0.id == id } }.first
             if image == nil && !found.isEmpty {
-                throw CumputeError.message("This disc has neither Windows Home nor Windows Pro on it. Choose another ISO.")
+                throw EssplodeError.message("This disc has neither Windows Home nor Windows Pro on it. Choose another ISO.")
             }
         }
         let repo = Paths.setupFiles
         let templateURL = repo.appendingPathComponent(vista ? "tools/vista/autounattend.xml" : windows7 ? "tools/win7/autounattend.xml" : "tools/win11/autounattend.xml")
         guard let template = try? String(contentsOf: templateURL, encoding: .utf8) else {
-            throw CumputeError.message(Self.incomplete(templateURL.path))
+            throw EssplodeError.message(Self.incomplete(templateURL.path))
         }
         guard Paths.firmware("edk2-x86_64-code.fd") != nil else { // the vars template is optional: Paths.makeVars makes a blank store without one
-            throw CumputeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
+            throw EssplodeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
         }
         guard fm.fileExists(atPath: repo.appendingPathComponent("drv/out/cd/sfkm.inf").path) else {
-            throw CumputeError.message(Self.incomplete(repo.appendingPathComponent("drv/out/cd/sfkm.inf").path))
+            throw EssplodeError.message(Self.incomplete(repo.appendingPathComponent("drv/out/cd/sfkm.inf").path))
         }
         if windows7 && !fm.fileExists(atPath: repo.appendingPathComponent("drv/out/cd/win7/setup7.cmd").path) {
-            throw CumputeError.message(Self.incomplete(repo.appendingPathComponent("drv/out/cd/win7/setup7.cmd").path))
+            throw EssplodeError.message(Self.incomplete(repo.appendingPathComponent("drv/out/cd/win7/setup7.cmd").path))
         }
         if vista && !fm.fileExists(atPath: repo.appendingPathComponent("drv/out/cd/vista/setup6.cmd").path) {
-            throw CumputeError.message(Self.incomplete(repo.appendingPathComponent("drv/out/cd/vista/setup6.cmd").path))
+            throw EssplodeError.message(Self.incomplete(repo.appendingPathComponent("drv/out/cd/vista/setup6.cmd").path))
         }
         var created = false
         do {
@@ -1339,7 +1401,7 @@ final class MachineStore {
             if fm.fileExists(atPath: setupISO.path) { try fm.removeItem(at: setupISO) }
             let out = try runTool("/usr/bin/hdiutil", ["makehybrid", "-quiet", "-iso", "-joliet", "-default-volume-name", "SETUP", "-o", setupISO.path, stage.path])
             if out.status != 0 {
-                throw CumputeError.message("Could not build the setup disc: \(out.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+                throw EssplodeError.message("Could not build the setup disc: \(out.output.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
             var s = MachineSettings()
             s.name = name
@@ -1359,45 +1421,45 @@ final class MachineStore {
 
     private func createUbuntuMachine(name: String, os: String, isoPath: String, diskSize: String, password: String?, user chosenUser: String?, folder: URL) throws -> Machine {
         let isoURL = URL(fileURLWithPath: (isoPath as NSString).expandingTildeInPath).standardizedFileURL
-        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw CumputeError.message("Choose an Ubuntu ISO.") }
-        if let problem = Self.discProblem(isoURL) { throw CumputeError.message(problem) }
+        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw EssplodeError.message("Choose an Ubuntu ISO.") }
+        if let problem = Self.discProblem(isoURL) { throw EssplodeError.message(problem) }
         let detected = Self.detectISO(isoURL)
         if detected.family.hasPrefix("windows") {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Windows installer ISO\(label). Choose an Ubuntu ISO or switch OS to Windows.")
+            throw EssplodeError.message("That looks like a Windows installer ISO\(label). Choose an Ubuntu ISO or switch OS to Windows.")
         }
         if detected.family == "fedora" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Fedora installer ISO\(label). Choose an Ubuntu ISO or switch OS to Fedora.")
+            throw EssplodeError.message("That looks like a Fedora installer ISO\(label). Choose an Ubuntu ISO or switch OS to Fedora.")
         }
         if detected.family == "fedora-other" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Fedora installer ISO\(label). Choose an Ubuntu ISO.")
+            throw EssplodeError.message("That looks like a Fedora installer ISO\(label). Choose an Ubuntu ISO.")
         }
         if detected.family == "haiku" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Haiku installer ISO\(label). Choose an Ubuntu ISO or switch OS to Haiku.")
+            throw EssplodeError.message("That looks like a Haiku installer ISO\(label). Choose an Ubuntu ISO or switch OS to Haiku.")
         }
         let repo = Paths.setupFiles
         let autoinstallDir = repo.appendingPathComponent("tools/linux/autoinstall", isDirectory: true)
         let userDataURL = autoinstallDir.appendingPathComponent("user-data")
         let metaDataURL = autoinstallDir.appendingPathComponent("meta-data")
         guard let userDataTemplate = try? String(contentsOf: userDataURL, encoding: .utf8) else {
-            throw CumputeError.message(Self.incomplete(userDataURL.path))
+            throw EssplodeError.message(Self.incomplete(userDataURL.path))
         }
         guard let metaDataTemplate = try? String(contentsOf: metaDataURL, encoding: .utf8) else {
-            throw CumputeError.message(Self.incomplete(metaDataURL.path))
+            throw EssplodeError.message(Self.incomplete(metaDataURL.path))
         }
         let toolsDir = repo.appendingPathComponent("tools/linux", isDirectory: true)
         let toolFiles = ["install.sh", "sfagent.c", "sfagent.service", "sfresize", "sfresize-gnome", "README.md"]
         for file in toolFiles {
             let src = toolsDir.appendingPathComponent(file)
             guard fm.fileExists(atPath: src.path) else {
-                throw CumputeError.message(Self.incomplete(src.path))
+                throw EssplodeError.message(Self.incomplete(src.path))
             }
         }
         guard Paths.firmware("edk2-x86_64-code.fd") != nil else {
-            throw CumputeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
+            throw EssplodeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
         }
         // The account is the Mac user's short name unless New Machine chose another; a chosen name is also its display name.
         let macUser = Self.sanitizedLinuxUser()
@@ -1439,7 +1501,7 @@ final class MachineStore {
             if fm.fileExists(atPath: cidataISO.path) { try fm.removeItem(at: cidataISO) }
             let out = try runTool("/usr/bin/hdiutil", ["makehybrid", "-quiet", "-iso", "-joliet", "-default-volume-name", "CIDATA", "-o", cidataISO.path, stage.path])
             if out.status != 0 {
-                throw CumputeError.message("Could not build the CIDATA disc: \(out.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+                throw EssplodeError.message("Could not build the CIDATA disc: \(out.output.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
             var s = MachineSettings()
             s.name = name
@@ -1459,40 +1521,40 @@ final class MachineStore {
 
     private func createFedoraMachine(name: String, os: String, isoPath: String, diskSize: String, password: String?, user chosenUser: String?, folder: URL) throws -> Machine {
         let isoURL = URL(fileURLWithPath: (isoPath as NSString).expandingTildeInPath).standardizedFileURL
-        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw CumputeError.message("Choose a Fedora ISO.") }
-        if let problem = Self.discProblem(isoURL) { throw CumputeError.message(problem) }
+        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw EssplodeError.message("Choose a Fedora ISO.") }
+        if let problem = Self.discProblem(isoURL) { throw EssplodeError.message(problem) }
         let detected = Self.detectISO(isoURL)
         if detected.family.hasPrefix("windows") {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Windows installer ISO\(label). Choose a Fedora ISO or switch OS to Windows.")
+            throw EssplodeError.message("That looks like a Windows installer ISO\(label). Choose a Fedora ISO or switch OS to Windows.")
         }
         if detected.family == "ubuntu" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like an Ubuntu installer ISO\(label). Choose a Fedora ISO or switch OS to Ubuntu.")
+            throw EssplodeError.message("That looks like an Ubuntu installer ISO\(label). Choose a Fedora ISO or switch OS to Ubuntu.")
         }
         if detected.family == "fedora-other" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Fedora installer ISO\(label), but unattended installation only supports Fedora Workstation Live.")
+            throw EssplodeError.message("That looks like a Fedora installer ISO\(label), but unattended installation only supports Fedora Workstation Live.")
         }
         if detected.family == "haiku" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Haiku installer ISO\(label). Choose a Fedora ISO or switch OS to Haiku.")
+            throw EssplodeError.message("That looks like a Haiku installer ISO\(label). Choose a Fedora ISO or switch OS to Haiku.")
         }
         let repo = Paths.setupFiles
         let ksURL = repo.appendingPathComponent("tools/linux/kickstart/ks.cfg")
         guard let ksTemplate = try? String(contentsOf: ksURL, encoding: .utf8) else {
-            throw CumputeError.message(Self.incomplete(ksURL.path))
+            throw EssplodeError.message(Self.incomplete(ksURL.path))
         }
         let toolsDir = repo.appendingPathComponent("tools/linux", isDirectory: true)
         let toolFiles = ["install.sh", "sfagent.c", "sfagent.service", "sfresize", "sfresize-gnome", "README.md"]
         for file in toolFiles {
             let src = toolsDir.appendingPathComponent(file)
             guard fm.fileExists(atPath: src.path) else {
-                throw CumputeError.message(Self.incomplete(src.path))
+                throw EssplodeError.message(Self.incomplete(src.path))
             }
         }
         guard Paths.firmware("edk2-x86_64-code.fd") != nil else {
-            throw CumputeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
+            throw EssplodeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
         }
         let macUser = Self.sanitizedLinuxUser()
         let user = chosenUser.flatMap { $0.isEmpty ? nil : Self.sanitizedLinuxUser(from: $0) } ?? macUser
@@ -1531,7 +1593,7 @@ final class MachineStore {
             if fm.fileExists(atPath: oemISO.path) { try fm.removeItem(at: oemISO) }
             let out = try runTool("/usr/bin/hdiutil", ["makehybrid", "-quiet", "-iso", "-joliet", "-default-volume-name", "OEMDRV", "-o", oemISO.path, stage.path])
             if out.status != 0 {
-                throw CumputeError.message("Could not build the OEMDRV disc: \(out.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+                throw EssplodeError.message("Could not build the OEMDRV disc: \(out.output.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
             var s = MachineSettings()
             s.name = name
@@ -1551,27 +1613,27 @@ final class MachineStore {
 
     private func createHaikuMachine(name: String, os: String, isoPath: String, diskSize: String, folder: URL) throws -> Machine {
         let isoURL = URL(fileURLWithPath: (isoPath as NSString).expandingTildeInPath).standardizedFileURL
-        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw CumputeError.message("Choose a Haiku ISO.") }
-        if let problem = Self.discProblem(isoURL) { throw CumputeError.message(problem) }
+        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw EssplodeError.message("Choose a Haiku ISO.") }
+        if let problem = Self.discProblem(isoURL) { throw EssplodeError.message(problem) }
         let detected = Self.detectISO(isoURL)
         if detected.family.hasPrefix("windows") {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Windows installer ISO\(label). Choose a Haiku ISO or switch OS to Windows.")
+            throw EssplodeError.message("That looks like a Windows installer ISO\(label). Choose a Haiku ISO or switch OS to Windows.")
         }
         if detected.family == "ubuntu" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like an Ubuntu installer ISO\(label). Choose a Haiku ISO or switch OS to Ubuntu.")
+            throw EssplodeError.message("That looks like an Ubuntu installer ISO\(label). Choose a Haiku ISO or switch OS to Ubuntu.")
         }
         if detected.family == "fedora" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Fedora installer ISO\(label). Choose a Haiku ISO or switch OS to Fedora.")
+            throw EssplodeError.message("That looks like a Fedora installer ISO\(label). Choose a Haiku ISO or switch OS to Fedora.")
         }
         if detected.family == "fedora-other" {
             let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
-            throw CumputeError.message("That looks like a Fedora installer ISO\(label). Choose a Haiku ISO.")
+            throw EssplodeError.message("That looks like a Fedora installer ISO\(label). Choose a Haiku ISO.")
         }
         guard Paths.firmware("edk2-x86_64-code.fd") != nil else {
-            throw CumputeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
+            throw EssplodeError.message("Firmware not found in the app bundle or \(Paths.firmwareDir).")
         }
         let efi = try HaikuDisk.efiPartition(ofDisc: isoURL)
         var created = false
@@ -1601,15 +1663,15 @@ final class MachineStore {
     /// Windows XP Professional x64 Edition, from its own disc and by hand: setup asks for the product key and the time zone.
     private func createXPMachine(name: String, os: String, isoPath: String, diskSize: String, folder: URL) throws -> Machine {
         let isoURL = URL(fileURLWithPath: (isoPath as NSString).expandingTildeInPath).standardizedFileURL
-        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw CumputeError.message("Choose a Windows XP x64 ISO.") }
-        if let problem = Self.discProblem(isoURL) { throw CumputeError.message(problem) }
+        guard !isoPath.isEmpty, fm.fileExists(atPath: isoURL.path) else { throw EssplodeError.message("Choose a Windows XP x64 ISO.") }
+        if let problem = Self.discProblem(isoURL) { throw EssplodeError.message(problem) }
         let detected = Self.detectISO(isoURL)
         let label = detected.label.isEmpty ? "" : " (\"\(detected.label)\")"
         if detected.family == "windowsxp-32" {
-            throw CumputeError.message("That is a 32-bit Windows XP disc\(label). Only Windows XP Professional x64 Edition is supported.")
+            throw EssplodeError.message("That is a 32-bit Windows XP disc\(label). Only Windows XP Professional x64 Edition is supported.")
         }
         guard ["windowsxp", "windows", "unknown"].contains(detected.family) else { // copies made with other tools have any name
-            throw CumputeError.message("That does not look like a Windows XP x64 disc\(label). Choose another ISO or switch the system.")
+            throw EssplodeError.message("That does not look like a Windows XP x64 disc\(label). Choose another ISO or switch the system.")
         }
         _ = try Paths.seabios()
         var created = false
@@ -1777,7 +1839,7 @@ final class MachineUsageMonitor: ObservableObject {
 /// copied. Only an estimate: installers do not tell how far they are.
 enum InstallGauge {
     struct Course { let copied: Double, copying: Double, rest: Double } // bytes written when all is copied, and how many seconds both parts take
-    /// Measured with installations by Cumpute in December 2026.
+    /// Measured with installations by Essplode in December 2026.
     static func course(_ os: String) -> Course {
         if MachineStore.isUbuntu(os) { return Course(copied: 9.0e9, copying: 300, rest: 60) }
         if MachineStore.isFedora(os) { return Course(copied: 5.1e9, copying: 290, rest: 30) }
@@ -1892,7 +1954,22 @@ final class MachineManager: ObservableObject {
         refreshStates()
     }
 
-    /// Checks a machine not started by this Cumpute. When its process has exited, runs the same
+    func moveMachine(id: String, to targetIndex: Int) {
+        guard let from = machines.firstIndex(where: { $0.id == id }),
+              machines.indices.contains(targetIndex),
+              from != targetIndex else { return }
+        let item = machines.remove(at: from)
+        machines.insert(item, at: targetIndex)
+        saveOrder()
+    }
+
+    private func saveOrder() {
+        let saved = UserDefaults.standard.stringArray(forKey: MachineStore.orderKey) ?? []
+        let merged = MachineStore.mergedOrder(visible: machines.map(\.id), saved: saved, defaultOrder: MachineStore.defaultOrder(of: machines))
+        UserDefaults.standard.set(merged, forKey: MachineStore.orderKey)
+    }
+
+    /// Checks a machine not started by this Essplode. When its process has exited, runs the same
     /// end-of-run cleanup as processEnded once (removing its pid file so later polls skip it).
     func checkRunningOnDisk(_ machine: Machine, reaped: inout Bool) -> Bool {
         guard let pid = store.readPid(folder: machine.folder) else { return false }
@@ -1985,18 +2062,18 @@ final class MachineManager: ObservableObject {
 
     private func ensureNotBusy(_ machine: Machine) throws {
         if busyMachineIDs.contains(machine.id) || restartingIDs.contains(machine.id) {
-            throw CumputeError.message("\(machine.name) is busy. Wait for the current operation to finish.")
+            throw EssplodeError.message("\(machine.name) is busy. Wait for the current operation to finish.")
         }
     }
 
-    private func diskBusyError(_ machine: Machine, action: String) -> CumputeError {
+    private func diskBusyError(_ machine: Machine, action: String) -> EssplodeError {
         .message("\(machine.name)'s disk image is in use by a running machine (perhaps started from Terminal). Shut it down first, then \(action).")
     }
 
     private func ensureSnapshotAllowed(_ machine: Machine, action: String) throws {
         try ensureNotBusy(machine)
         if isRunning(machine) {
-            throw CumputeError.message("\(machine.name) is running. Shut it down first, then \(action).")
+            throw EssplodeError.message("\(machine.name) is running. Shut it down first, then \(action).")
         }
         if store.diskInUse(url: store.diskURL(folder: machine.folder)) {
             throw diskBusyError(machine, action: action)
@@ -2011,11 +2088,11 @@ final class MachineManager: ObservableObject {
             return true
         }
         if processes[machine.id] != nil || checkRunningOnDisk(machine) || store.diskInUse(url: store.diskURL(folder: machine.folder)) {
-            throw CumputeError.message("\(machine.name) is running. Shut it down first.")
+            throw EssplodeError.message("\(machine.name) is running. Shut it down first.")
         }
         var settings = store.loadSettings(folder: machine.folder)
         if settings.suspended == true {
-            throw CumputeError.message("Resume and shut down before installing Guest Tools.")
+            throw EssplodeError.message("Resume and shut down before installing Guest Tools.")
         }
         _ = try store.guestToolsISO()
         settings.installGuestTools = true
@@ -2063,22 +2140,22 @@ final class MachineManager: ObservableObject {
     func start(machine: Machine, bootFromCD: Bool = false) throws {
         try ensureNotBusy(machine)
         if processes[machine.id] != nil || checkRunningOnDisk(machine) {
-            throw CumputeError.message("\(machine.name) is already running.")
+            throw EssplodeError.message("\(machine.name) is already running.")
         }
         let folder = machine.folder
         brokenOff[machine.id] = nil
         if store.diskInUse(url: store.diskURL(folder: folder)) {
-            throw CumputeError.message("\(machine.name) is already running (its disk image is in use).")
+            throw EssplodeError.message("\(machine.name) is already running (its disk image is in use).")
         }
         guard FileManager.default.fileExists(atPath: folder.path) else {
-            throw CumputeError.message("The machine folder no longer exists: \(folder.path)")
+            throw EssplodeError.message("The machine folder no longer exists: \(folder.path)")
         }
         let settings = store.loadSettings(folder: folder)
         let headless = !(ProcessInfo.processInfo.environment["HEADLESS"] ?? "").isEmpty
         var plan = try store.launchPlan(settings: settings, folder: folder, headless: headless)
         if bootFromCD {
             guard settings.image == nil, settings.suspended != true else {
-                throw CumputeError.message("\(machine.name) can only start from a CD after a full shutdown, not from a suspended state.")
+                throw EssplodeError.message("\(machine.name) can only start from a CD after a full shutdown, not from a suspended state.")
             }
             plan.env["SF_BOOT"] = "cd"
         }
@@ -2097,12 +2174,12 @@ final class MachineManager: ObservableObject {
         let resumeLogOffset = logSize(logURL)
         let ctlURL = folder.appendingPathComponent("ctl")
         let inFD = open(ctlURL.path, O_RDWR)
-        guard inFD >= 0 else { throw CumputeError.message("Cannot open \(ctlURL.path): \(errnoString())") }
+        guard inFD >= 0 else { throw EssplodeError.message("Cannot open \(ctlURL.path): \(errnoString())") }
         // Windows' serial port (COM1) goes to serial.txt: never into ctl, where it would be read back as commands
         let outFD = open(folder.appendingPathComponent("serial.txt").path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0o644)
-        guard outFD >= 0 else { close(inFD); throw CumputeError.message("Cannot open serial.txt in \(folder.path): \(errnoString())") }
+        guard outFD >= 0 else { close(inFD); throw EssplodeError.message("Cannot open serial.txt in \(folder.path): \(errnoString())") }
         let errFD = open(logURL.path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
-        guard errFD >= 0 else { close(inFD); close(outFD); throw CumputeError.message("Cannot open \(logURL.path): \(errnoString())") }
+        guard errFD >= 0 else { close(inFD); close(outFD); throw EssplodeError.message("Cannot open \(logURL.path): \(errnoString())") }
         let inHandle = FileHandle(fileDescriptor: inFD, closeOnDealloc: true)
         let outHandle = FileHandle(fileDescriptor: outFD, closeOnDealloc: true)
         let errHandle = FileHandle(fileDescriptor: errFD, closeOnDealloc: true)
@@ -2134,7 +2211,7 @@ final class MachineManager: ObservableObject {
             try? inHandle.close()
             try? outHandle.close()
             try? errHandle.close()
-            throw CumputeError.message("Could not start the machine: \(error.localizedDescription)")
+            throw EssplodeError.message("Could not start the machine: \(error.localizedDescription)")
         }
         processes[machine.id] = p
         _ = mutedIDs.remove(machine.id) // a fresh superfast starts unmuted
@@ -2273,7 +2350,7 @@ final class MachineManager: ObservableObject {
         reload()
     }
 
-    /// Shared end-of-run cleanup for both child processes (processEnded) and processes started before Cumpute reopened.
+    /// Shared end-of-run cleanup for both child processes (processEnded) and processes started before Essplode reopened.
     private func finishRun(machineID: String, folder: URL, pid: Int32, exitStatus: Int32, initialSettings: MachineSettings, logOffset: UInt64?) {
         LiveScreen.forget(pid)
         if !restartingIDs.contains(machineID) { wasOut.remove(machineID) }
@@ -2324,16 +2401,16 @@ final class MachineManager: ObservableObject {
 
     func sendControl(machine: Machine, line: String) throws {
         guard !line.contains("\n"), !line.contains("\r"), line.utf8.count < 2047 else {
-            throw CumputeError.message("Invalid control command or path.")
+            throw EssplodeError.message("Invalid control command or path.")
         }
         let url = machine.folder.appendingPathComponent("ctl")
         let fd = open(url.path, O_RDWR | O_NONBLOCK)
-        guard fd >= 0 else { throw CumputeError.message("Cannot open the control FIFO for \(machine.name).") }
+        guard fd >= 0 else { throw EssplodeError.message("Cannot open the control FIFO for \(machine.name).") }
         defer { close(fd) }
         var bytes = Array(line.utf8)
         if bytes.last != 10 { bytes.append(10) }
         let n = bytes.withUnsafeBytes { write(fd, $0.baseAddress, bytes.count) }
-        guard n == bytes.count else { throw CumputeError.message("Could not write to \(machine.name)'s control channel.") }
+        guard n == bytes.count else { throw EssplodeError.message("Could not write to \(machine.name)'s control channel.") }
     }
 
     /// Before a machine is told to stop: an installation that is not finished keeps its discs.
@@ -2350,7 +2427,7 @@ final class MachineManager: ObservableObject {
 
     /// superfast freezes the machine into suspend.sfs and exits 5; the next Start passes it back with -r.
     func suspend(machine: Machine) throws {
-        guard machine.canSuspend else { throw CumputeError.message("Windows XP machines cannot be suspended yet. Shut \(machine.name) down instead.") }
+        guard machine.canSuspend else { throw EssplodeError.message("Windows XP machines cannot be suspended yet. Shut \(machine.name) down instead.") }
         cancelRestart(machine.id) // a pending Restart must not resume what was just suspended
         // superfast saves last.ppm itself before suspending, so the card shows where it stopped
         try sendControl(machine: machine, line: "suspend \(store.suspendURL(folder: machine.folder).path)")
@@ -2371,7 +2448,7 @@ final class MachineManager: ObservableObject {
     func discardSuspendedState(machine: Machine) throws {
         try ensureNotBusy(machine)
         if isRunning(machine) || store.isRunningOnDisk(folder: machine.folder) || store.diskInUse(url: store.diskURL(folder: machine.folder)) {
-            throw CumputeError.message("\(machine.name) is running. Shut it down first, then discard its suspended state.")
+            throw EssplodeError.message("\(machine.name) is running. Shut it down first, then discard its suspended state.")
         }
         try store.discardSuspendedState(folder: machine.folder)
         if restoreFailure?.machineID == machine.id { restoreFailure = nil }
@@ -2462,11 +2539,11 @@ final class MachineManager: ObservableObject {
     private func ensureDiskChangeAllowed(_ machine: Machine, action: String) throws {
         try ensureNotBusy(machine)
         if processes[machine.id] != nil || store.isRunningOnDisk(folder: machine.folder) {
-            throw CumputeError.message("\(machine.name) is running. Shut it down first, then \(action).")
+            throw EssplodeError.message("\(machine.name) is running. Shut it down first, then \(action).")
         }
         let stored = store.loadSettings(folder: machine.folder)
         if stored.suspended == true {
-            throw CumputeError.message("\(machine.name) is suspended. Hardware settings are locked while suspended, so the machine can resume unchanged.")
+            throw EssplodeError.message("\(machine.name) is suspended. Hardware settings are locked while suspended, so the machine can resume unchanged.")
         }
         if store.diskInUse(url: store.diskURL(folder: machine.folder)) {
             throw diskBusyError(machine, action: action)
@@ -2516,10 +2593,10 @@ final class MachineManager: ObservableObject {
         guard MachineManager.cdDrives.indices.contains(drive) else { return }
         let d = MachineManager.cdDrives[drive]
         if store.loadSettings(folder: machine.folder).suspended == true && !isRunning(machine) {
-            throw CumputeError.message("\(machine.name) is suspended. Resume it to change its discs.")
+            throw EssplodeError.message("\(machine.name) is suspended. Resume it to change its discs.")
         }
-        if let path, path.utf8.contains(10) { throw CumputeError.message("A disc image path cannot contain a newline.") }
-        if let path, let problem = MachineStore.discProblem(URL(fileURLWithPath: path)) { throw CumputeError.message(problem) }
+        if let path, path.utf8.contains(10) { throw EssplodeError.message("A disc image path cannot contain a newline.") }
+        if let path, let problem = MachineStore.discProblem(URL(fileURLWithPath: path)) { throw EssplodeError.message(problem) }
         if isRunning(machine) {
             try sendControl(machine: machine, line: path.map { "\(d.fifo) insert \($0)" } ?? "\(d.fifo) eject")
         }
@@ -2579,7 +2656,7 @@ final class MachineManager: ObservableObject {
             let name = (same.first { $0.name == shown } ?? same.first)?.name // two shares may show one folder
             DispatchQueue.main.async {
                 guard let name else {
-                    return completion(CumputeError.message("\(machine.name) did not report that shared folder. It may already be removed."))
+                    return completion(EssplodeError.message("\(machine.name) did not report that shared folder. It may already be removed."))
                 }
                 do { try self.sendControl(machine: machine, line: "share remove \(name)") } catch { return completion(error) }
                 self.refreshSoon()
@@ -2596,7 +2673,7 @@ final class MachineManager: ObservableObject {
     func updateSettings(machine: Machine, settings: MachineSettings) throws -> String? {
         try ensureNotBusy(machine)
         if processes[machine.id] != nil || store.isRunningOnDisk(folder: machine.folder) {
-            throw CumputeError.message("\(machine.name) is running. Shut it down to change its settings.")
+            throw EssplodeError.message("\(machine.name) is running. Shut it down to change its settings.")
         }
         if store.diskInUse(url: store.diskURL(folder: machine.folder)) {
             throw diskBusyError(machine, action: "change its settings")
@@ -2718,15 +2795,15 @@ final class MachineManager: ObservableObject {
 
     private func ensureDuplicateAllowed(_ machine: Machine) throws {
         guard machine.isAppSupport else {
-            throw CumputeError.message("Only machines in Application Support can be duplicated.")
+            throw EssplodeError.message("Only machines in Application Support can be duplicated.")
         }
         try ensureNotBusy(machine)
         if processes[machine.id] != nil || store.isRunningOnDisk(folder: machine.folder) {
-            throw CumputeError.message("\(machine.name) is running. Shut it down first, then duplicate it.")
+            throw EssplodeError.message("\(machine.name) is running. Shut it down first, then duplicate it.")
         }
         let stored = store.loadSettings(folder: machine.folder)
         if stored.suspended == true {
-            throw CumputeError.message("\(machine.name) is suspended. Discard its suspended state or resume and shut it down first, then duplicate it.")
+            throw EssplodeError.message("\(machine.name) is suspended. Discard its suspended state or resume and shut it down first, then duplicate it.")
         }
         if store.diskInUse(url: store.diskURL(folder: machine.folder)) {
             throw diskBusyError(machine, action: "duplicate it")
@@ -2766,16 +2843,16 @@ final class MachineManager: ObservableObject {
 
     func deleteMachine(_ machine: Machine) throws {
         guard machine.isAppSupport else {
-            throw CumputeError.message("Only machines in Application Support can be deleted.")
+            throw EssplodeError.message("Only machines in Application Support can be deleted.")
         }
         let root = Paths.machinesDir.standardizedFileURL.path
         let path = machine.folder.standardizedFileURL.path
         guard path.hasPrefix(root + "/") else {
-            throw CumputeError.message("Only machines in Application Support can be deleted.")
+            throw EssplodeError.message("Only machines in Application Support can be deleted.")
         }
         try ensureNotBusy(machine)
         if processes[machine.id] != nil || store.isRunningOnDisk(folder: machine.folder) {
-            throw CumputeError.message("\(machine.name) is running. Shut it down first, then delete it.")
+            throw EssplodeError.message("\(machine.name) is running. Shut it down first, then delete it.")
         }
         if store.diskInUse(url: store.diskURL(folder: machine.folder)) {
             throw diskBusyError(machine, action: "delete it")

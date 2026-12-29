@@ -1,8 +1,8 @@
 #!/bin/sh
-# Compares Cumpute --print-command with windows.sh for the same machine settings without starting a VM.
+# Compares Essplode --print-command with windows.sh for the same machine settings without starting a VM.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-app="${CHECK_APP_CLI:-$root/build/Cumpute.app/Contents/MacOS/Cumpute}"
+app="${CHECK_APP_CLI:-$root/build/Essplode.app/Contents/MacOS/Essplode}"
 [ -x "$app" ] || { echo "check_app: run make app first" >&2; exit 1; }
 tmp=$(mktemp -d "${TMPDIR%/}/check_app.XXXXXX")
 trap 'rm -rf "$tmp"' 0 1 2 15
@@ -12,7 +12,7 @@ if [ "${CHECK_CLI_ONLY:-0}" = 1 ]; then
     swiftc -D CHECK_CLI -module-cache-path "$root/build/ModuleCache" -disable-sandbox -swift-version 5 -target arm64-apple-macos14.0 \
         "$root/app/Models.swift" "$root/app/ShaCrypt.swift" "$root/app/HaikuDisk.swift" "$root/app/WindowsDisc.swift" "$root/app/Live.swift" "$root/app/Store.swift" "$root/app/main.swift" \
         -framework ServiceManagement -framework IOKit -o "$app"
-    export CUM_PUTE_SUPERFAST="$root/build/Cumpute.app/Contents/MacOS/superfast"
+    export CUM_PUTE_SUPERFAST="$root/build/Essplode.app/Contents/MacOS/superfast"
 fi
 repo=$tmp/repo
 shared=$tmp/shared
@@ -65,7 +65,7 @@ EOF
 env -u SF_CLIPBOARD -u SF_DROP HEADLESS=1 CUM_PUTE_SUPPORT="$tmp/support" CUM_PUTE_REPO="$repo" \
     "$app" --print-command "$repo/win" > "$tmp/app.json"
 # Match the app's bundled code when present. The launcher otherwise uses the host directory.
-code="$root/build/Cumpute.app/Contents/Resources/edk2-x86_64-code.fd"
+code="$root/build/Essplode.app/Contents/Resources/edk2-x86_64-code.fd"
 if [ ! -f "$code" ] || [ "${CHECK_CLI_ONLY:-0}" = 1 ]; then code=; fi
 (cd "$repo" && env FIRMWARE_FD="$code" HEADLESS=1 P=3 M=4096 SHARE="$shared" HZ=120 SF_DISPLAY=1440x900 SF_RETINA=1 SF_DISKLIGHT=1 CD3="$repo/win/third disc.iso" CD4="$tmp/fourth.iso" SF_FULLSCREEN=2 \
     FWD=tcp:8080:80,udp:5353:53 SF_CPU_LIMIT=50 SF_KEYS=pc SF_RELEASE=ctrl+cmd \
@@ -254,7 +254,7 @@ defer { store.removePid(folder: folder) }
 do {
     try manager.updateSettings(machine: machine, settings: machine.settings)
     fatalError("running machine accepted settings")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("running"))
 }
 let fake = manager.machines.first { $0.folder.lastPathComponent == "Fake" }!
@@ -296,7 +296,7 @@ store.writePid(folder: fake.folder, pid: getpid())
 do {
     _ = try manager.duplicateMachine(fake)
     fatalError("running machine duplicated")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("running"))
 }
 store.removePid(folder: fake.folder)
@@ -304,7 +304,7 @@ try Data("SFSNAP1\n".utf8).write(to: store.suspendURL(folder: fake.folder))
 do {
     _ = try manager.duplicateMachine(fake)
     fatalError("suspended machine duplicated")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("suspended"))
 }
 let direct = try store.duplicateMachine(folder: fake.folder)
@@ -362,7 +362,7 @@ try Data("keep".utf8).write(to: dirVars.appendingPathComponent("keep.txt"))
 do {
     try Paths.makeVars(at: dirVars)
     fatalError("makeVars must refuse a non-regular dest")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("not a regular file"), "makeVars must report a non-regular dest: \(message)")
 }
 var dirIsDir: ObjCBool = false
@@ -371,7 +371,7 @@ precondition((try? Data(contentsOf: dirVars.appendingPathComponent("keep.txt")))
 do { // freshVars is a regular file, so stat() of a path under it fails (ENOTDIR): refuse, change nothing
     try Paths.makeVars(at: freshVars.appendingPathComponent("vars.fd"))
     fatalError("makeVars must refuse when stat fails")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("Cannot read"), "makeVars must report a stat failure: \(message)")
 }
 precondition((try? Data(contentsOf: freshVars)) == freshVarsData, "a stat failure must leave the existing file alone")
@@ -383,7 +383,7 @@ precondition(MachineStore.sanitizedLinuxUser(from: "12345") == "user")
 precondition(MachineStore.sanitizedLinuxUser(from: "root") == "user")
 precondition(MachineStore.sanitizedLinuxUser(from: String(repeating: "x", count: 50)).count == 32)
 precondition(MachineStore.sanitizedHostname(from: "My Ubuntu 26.04!") == "my-ubuntu-26-04")
-precondition(MachineStore.sanitizedHostname(from: "---") == "cumpute")
+precondition(MachineStore.sanitizedHostname(from: "---") == "essplode")
 precondition(MachineStore.sanitizedHostname(from: String(repeating: "a", count: 62) + " b") == String(repeating: "a", count: 62))
 precondition(MachineStore.yamlQuoted("Jane O'Brien \"Dev\"\n") == "\"Jane O'Brien \\\"Dev\\\"\\n\"")
 precondition(MachineStore.ksQuoted("A \"B\" \\ : $HOME `id`\n\t!") == "\"A \\\"B\\\" \\\\  $HOME `id`!\"")
@@ -494,31 +494,31 @@ do {
 do {
     _ = try store.createMachine(name: "MismatchFS", os: "Fedora", isoPath: fedoraServerISO.path, diskSize: "64g")
     fatalError("Fedora Server ISO must be rejected for Fedora Workstation Live")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("Workstation Live"), message)
 }
 do {
     _ = try store.createMachine(name: "MismatchFW", os: "Fedora", isoPath: winISO.path, diskSize: "64g")
     fatalError("Windows ISO must be rejected for Fedora")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("Windows"), message)
 }
 do {
     _ = try store.createMachine(name: "MismatchFU", os: "Fedora", isoPath: ubuntuISO.path, diskSize: "64g")
     fatalError("Ubuntu ISO must be rejected for Fedora")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("Ubuntu"), message)
 }
 do {
     _ = try store.createMachine(name: "MismatchUF", os: "Ubuntu", isoPath: fedoraISO.path, diskSize: "64g")
     fatalError("Fedora ISO must be rejected for Ubuntu")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("Fedora"), message)
 }
 do {
     _ = try store.createMachine(name: "MismatchWF", os: "Windows 11", isoPath: fedoraISO.path, diskSize: "64g")
     fatalError("Fedora ISO must be rejected for Windows")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("Fedora"), message)
 }
 let fPass = "f3d0ra-s3cr3t!"
@@ -575,13 +575,13 @@ try FileManager.default.removeItem(at: fNoPass.folder)
 do {
     _ = try store.createMachine(name: "MismatchU", os: "Ubuntu", isoPath: winISO.path, diskSize: "64g")
     fatalError("Windows ISO must be rejected for Ubuntu")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("Windows"), message)
 }
 do {
     _ = try store.createMachine(name: "MismatchW", os: "Windows 11", isoPath: ubuntuISO.path, diskSize: "64g")
     fatalError("Ubuntu ISO must be rejected for Windows")
-} catch CumputeError.message(let message) {
+} catch EssplodeError.message(let message) {
     precondition(message.contains("Ubuntu"), message)
 }
 let testPass = "s3cr3t-pass!"
@@ -652,7 +652,7 @@ for (badOS, badISO, want) in [
     do {
         _ = try store.createMachine(name: "MismatchH-\(badOS)-\(want)", os: badOS, isoPath: badISO.path, diskSize: "16g")
         fatalError("\(badOS) with \(badISO.lastPathComponent) must be rejected")
-    } catch CumputeError.message(let message) {
+    } catch EssplodeError.message(let message) {
         precondition(message.contains(want), message)
     }
 }
@@ -700,7 +700,7 @@ do {
         do {
             _ = try store.createMachine(name: "Haiku refused", os: "Haiku", isoPath: iso.path, diskSize: size)
             fatalError("Haiku must be refused: \(text)")
-        } catch CumputeError.message(let message) {
+        } catch EssplodeError.message(let message) {
             precondition(message.contains(text), message)
         } catch { fatalError("\(error)") }
         precondition(!FileManager.default.fileExists(atPath: Paths.machinesDir.appendingPathComponent("Haiku refused").path), "nothing is left of a refused machine")
@@ -744,7 +744,7 @@ func refused(_ os: String, _ iso: URL, _ want: String) {
     do {
         _ = try store.createMachine(name: "XP refused", os: os, isoPath: iso.path, diskSize: "32g")
         fatalError("\(os) must refuse \(iso.lastPathComponent)")
-    } catch CumputeError.message(let message) {
+    } catch EssplodeError.message(let message) {
         precondition(message.contains(want), message)
     } catch { fatalError("\(error)") }
 }
@@ -848,7 +848,7 @@ do {
     _ = try store.createMachine(name: "No edition", os: "Windows 11", isoPath: neitherISO.path, diskSize: "64g")
     preconditionFailure("a disc without Home or Pro was accepted")
 } catch { precondition(error.localizedDescription.contains("neither Windows Home nor Windows Pro")) }
-// End-of-run handling for machines not started by this process (after Cumpute quits and reopens).
+// End-of-run handling for machines not started by this process (after Essplode quits and reopens).
 do {
     let machinesRoot = fake.folder.deletingLastPathComponent()
     func makeMachine(_ name: String, os: String = "Windows 11", installing: Bool? = nil, settingUp: Bool? = nil, cd: String? = nil, cd2: String? = nil) throws -> URL {
@@ -985,26 +985,31 @@ do {
     precondition(store.loadSettings(folder: preCheckDir).settingUp == nil, "refreshStates must still run finishRun after isRunningOnDisk")
     precondition(store.readPid(folder: preCheckDir) == nil, "finishRun must remove pid file")
 
-    // 7. Live Cumpute owner: another copy must show not running and leave pid file and settings alone until owner dies.
-    let ownerDir = try makeMachine("ReopenLiveOwner", os: "Haiku", settingUp: true)
+    // 7. Live owner, a copy of this app or one from before its new name: another copy must show not running and leave pid file and settings alone until owner dies.
+    for ownerName in ["Essplode", "Cumpute"] {
+    let ownerDir = try makeMachine("ReopenLiveOwner\(ownerName)", os: "Haiku", settingUp: true)
     try Data("\n== started 2026-12-27\nmain: 7.000 s, core 0: 10 exceptions, 200 instructions interpreted\n".utf8)
         .write(to: ownerDir.appendingPathComponent("log.txt"))
     let fakeOwner = Process()
-    fakeOwner.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CHECK_FAKE_CUMPUTE"]!)
+    let fakeProgram = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CHECK_FAKE_CUMPUTE"]!)
+    fakeOwner.executableURL = fakeProgram.deletingLastPathComponent().appendingPathComponent("owner-\(ownerName)/\(ownerName)")
+    try FileManager.default.createDirectory(at: fakeOwner.executableURL!.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? FileManager.default.copyItem(at: fakeProgram, to: fakeOwner.executableURL!)
     try fakeOwner.run()
     defer { if fakeOwner.isRunning { kill(fakeOwner.processIdentifier, SIGKILL); fakeOwner.waitUntilExit() } }
     store.writePid(folder: ownerDir, pid: try deadPid(), owner: fakeOwner.processIdentifier)
     manager.reload()
-    let ownerMachine = manager.machines.first { $0.folder.lastPathComponent == "ReopenLiveOwner" }!
+    let ownerMachine = manager.machines.first { $0.folder.lastPathComponent == "ReopenLiveOwner\(ownerName)" }!
     precondition(!manager.isRunning(ownerMachine), "exited machine with live owner must show as not running")
     precondition(store.readPid(folder: ownerDir) != nil, "live owner must keep pid file intact")
     precondition(store.loadSettings(folder: ownerDir).settingUp == true, "live owner must not let another copy end the run")
 
-    // 8. Dead owner: once the owning Cumpute exits, refreshStates ends the run and removes the pid file.
+    // 8. Dead owner: once the owning Essplode exits, refreshStates ends the run and removes the pid file.
     kill(fakeOwner.processIdentifier, SIGKILL); fakeOwner.waitUntilExit()
     manager.refreshStates()
     precondition(store.loadSettings(folder: ownerDir).settingUp == nil, "dead owner must allow finishRun to clear settingUp")
     precondition(store.readPid(folder: ownerDir) == nil, "dead owner must allow finishRun to remove pid file")
+    }
 
     // 9. Older pid file without an owner line (3 lines or 2 lines): behaves as if owner is gone.
     let legacyDir = try makeMachine("ReopenLegacyPid", os: "Haiku", settingUp: true)
@@ -1023,11 +1028,11 @@ SWIFT
 swiftc -D DEBUG -module-cache-path "$root/build/ModuleCache" -disable-sandbox -swift-version 5 -target arm64-apple-macos14.0 \
     "$root/app/Models.swift" "$root/app/ShaCrypt.swift" "$root/app/HaikuDisk.swift" "$root/app/WindowsDisc.swift" "$root/app/Live.swift" "$root/app/Store.swift" "$tmp/main.swift" \
     -framework ServiceManagement -framework IOKit -o "$tmp/check_store"
-cc -O2 -x c - -o "$tmp/Cumpute" <<'C'
+cc -O2 -x c - -o "$tmp/Essplode" <<'C'
 #include <unistd.h>
 int main(void) { for (;;) pause(); }
 C
-CHECK_FAKE_CUMPUTE="$tmp/Cumpute" CUM_PUTE_SUPPORT="$tmp/support" CUM_PUTE_REPO="$repo" CUM_PUTE_SUPERFAST="$repo/build/superfast" CHECK_ROOT="$root" "$tmp/check_store"
+CHECK_FAKE_CUMPUTE="$tmp/Essplode" CUM_PUTE_SUPPORT="$tmp/support" CUM_PUTE_REPO="$repo" CUM_PUTE_SUPERFAST="$repo/build/superfast" CHECK_ROOT="$root" "$tmp/check_store"
 mkdir -p "$tmp/usage-main"
 cat > "$tmp/usage-main/main.swift" <<'SWIFT'
 import Foundation
@@ -1159,8 +1164,8 @@ do {
     setenv("SF_CAPTURE_ARGV", capArgv.path, 1)
     unsetenv("HEADLESS")
     try! manager.start(machine: m)
-    let until2 = Date().addingTimeInterval(2)
-    while Date() < until2 && !FileManager.default.fileExists(atPath: capEnv.path) { RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+    let until2 = Date().addingTimeInterval(15) // a busy Mac takes a while; the file is there before its text is
+    while Date() < until2 && (try? String(contentsOf: capEnv, encoding: .utf8))?.contains("SF_INSIDE=") != true { RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
     let envText = (try? String(contentsOf: capEnv, encoding: .utf8)) ?? ""
     check(envText.contains("SF_INSIDE=1\n"), "Restart while inside must stay SF_INSIDE=1 even if shm disappeared before exit")
 }

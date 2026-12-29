@@ -1,11 +1,11 @@
 # Unattended Ubuntu install
 
 `user-data` and `meta-data` are a cloud-init autoinstall template for Ubuntu Server/Desktop 26.04 installers.
-Cumpute substitutes these placeholders when creating a new Ubuntu machine's `cidata.iso`:
+Essplode substitutes these placeholders when creating a new Ubuntu machine's `cidata.iso`:
 
 - `@USER@`: lowercase valid Linux user name (`[a-z_][a-z0-9_-]*`, max 32, fallback `user`)
 - `@REALNAME@`: Mac user's full name, YAML double-quoted
-- `@HOST@`: hostname derived from the machine name (`[a-z0-9-]`, max 63, fallback `cumpute`)
+- `@HOST@`: hostname derived from the machine name (`[a-z0-9-]`, max 63, fallback `essplode`)
 - `@TZ@`: Mac's IANA time zone identifier (e.g. `UTC`, `America/Phoenix`)
 - `@PASSWORD_HASH@`: glibc SHA-512 crypt hash (`$6$...`) of the chosen password, or of random unknowable bytes if none was entered
 

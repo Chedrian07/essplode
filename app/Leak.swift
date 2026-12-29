@@ -1,7 +1,8 @@
 import AppKit
+import CoreImage
 import SwiftUI
 
-/// The main window's look: flat cream liquid on a flat ground, nothing translucent.
+/// The main window's look: clear glass over a ground of soft light.
 enum LeakColor {
     static func hex(_ v: UInt32) -> NSColor {
         NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
@@ -9,15 +10,16 @@ enum LeakColor {
     private static func pair(dark: UInt32, light: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? hex(dark) : hex(light) })
     }
-    static let ground = pair(dark: 0x141216, light: 0xC7B5F3)
-    static let text = pair(dark: 0xF7F3EA, light: 0x141216)   // on the ground
-    static let dim = pair(dark: 0xC9C3B8, light: 0x2C2438)
-    static let button = pair(dark: 0xF7F3EA, light: 0x141216)
-    static let buttonText = pair(dark: 0x141216, light: 0xFFFFFF)
-    static let liquid = Color(nsColor: hex(0xF7F3EA))
-    static let ink = Color(nsColor: hex(0x141216))            // on the liquid
+    static let ground = pair(dark: 0x0E0C17, light: 0xD8CCFA)
+    static let text = pair(dark: 0xF5F3FB, light: 0x15121D)   // on the ground and on the glass
+    static let dim = pair(dark: 0xBDB7CC, light: 0x3A3150)
+    static let button = pair(dark: 0xF5F3FB, light: 0x15121D)
+    static let buttonText = pair(dark: 0x15121D, light: 0xFFFFFF)
+    static let white = Color(nsColor: hex(0xF5F3FB))
+    static let ink = Color(nsColor: hex(0x15121D))            // on lavender
     static let selected = Color(nsColor: hex(0xB79CFF))
-    static let screen = Color(nsColor: hex(0x2B2733))         // a machine without a picture
+    static let pink = Color(nsColor: hex(0xFF5CD6))
+    static let screen = Color(nsColor: hex(0x221E30))         // a machine without a picture
 }
 
 /// View > Dark Mode: how the window looks while the Mac is in dark mode. Light mode always looks the same.
@@ -27,8 +29,8 @@ enum DarkLook: String, CaseIterable, EnvironmentKey {
     static let defaultValue = DarkLook.liquid
     var title: String {
         switch self {
-        case .liquid: return "Cream Sidebar"
-        case .black: return "Black with Liquid"
+        case .liquid: return "Night Glass"
+        case .black: return "Black Glass"
         case .clean: return "All Black"
         }
     }
@@ -38,8 +40,8 @@ extension EnvironmentValues {
     var darkLook: DarkLook { get { self[DarkLook.self] } set { self[DarkLook.self] = newValue } }
 }
 
-/// When the liquid moves. Whatever the choice, it stands still while the window is hidden, and with the Mac's Reduce Motion on.
-enum LiquidMotion: String, CaseIterable {
+/// When the glass moves. Whatever the choice, it stands still while the window is hidden, and with the Mac's Reduce Motion on.
+enum GlassMotion: String, CaseIterable {
     case event, always, off
     static let key = "liquidMotion"
     var title: String {
@@ -49,19 +51,19 @@ enum LiquidMotion: String, CaseIterable {
         case .off: return "Off"
         }
     }
-    static var current: LiquidMotion {
+    static var current: GlassMotion {
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return .off }
-        return UserDefaults.standard.string(forKey: key).flatMap(LiquidMotion.init) ?? .event
+        return UserDefaults.standard.string(forKey: key).flatMap(GlassMotion.init) ?? .event
     }
 }
 
 /// Where things are in the main window, in its own coordinates (top left is 0, 0).
 struct LeakGeometry: Equatable {
     static let sidebar: CGFloat = 210, listTop: CGFloat = 118, rowHeight: CGFloat = 46, rowStep: CGFloat = 54, listBottom: CGFloat = 64
-    static let top: CGFloat = 62 // of the liquid along the top while there are no machines
+    static let top: CGFloat = 62 // the room above the words while there are no machines
     var size: CGSize = .zero
     var screen: CGRect = .zero
-    var panel: CGRect = .zero // the liquid of Settings, Snapshots and Guest Tools, with the buttons under it
+    var panel: CGRect = .zero // the glass of Settings, Snapshots and Guest Tools, with the buttons under it
     var tallPanel: CGRect = .zero // of New machine, with the buttons in it
 
     init() {}
@@ -76,7 +78,7 @@ struct LeakGeometry: Equatable {
     }
 }
 
-/// What the liquid has to show.
+/// What the glass has to show.
 struct LeakState: Equatable {
     struct Row: Equatable { let id: String; let running: Bool }
     var geometry = LeakGeometry()
@@ -85,9 +87,9 @@ struct LeakState: Equatable {
     enum Panel { case machine, new } // whose panel is open: the selected machine's, or New machine's
     var panel: Panel?
     var level: Double? // the selected machine's system is being installed: how far
-    /// No machines: no sidebar either, the liquid hangs from the top of the window.
+    /// No machines: no sidebar either, only splinters.
     var empty: Bool { rows.isEmpty && panel == nil }
-    /// Where the rope comes from. Nil is the New machine button.
+    /// Where the bridge comes from. Nil is the New machine button.
     var source: String? { panel == .new ? nil : selected }
 }
 
@@ -96,7 +98,7 @@ struct Flow {
     var x: CGFloat = 0, v: CGFloat = 0
     mutating func step(to t: CGFloat, speed: CGFloat, dt: CGFloat, inertia: CGFloat = 5) -> Bool {
         guard x != t else { v = 0; return false }
-        // Slower over the last stretch, like something thick levelling out.
+        // Slower over the last stretch, so that nothing stops with a jolt.
         let want = (t > x ? speed : -speed) * min(1, 0.06 + abs(t - x) * 4)
         v += (want - v) * min(1, dt * inertia)
         let next = x + v * dt
@@ -106,7 +108,7 @@ struct Flow {
     }
 }
 
-/// A springy value: the recoil of a string that snapped.
+/// A springy value: something that recoils.
 struct Spring {
     var x: CGFloat = 0, v: CGFloat = 0
     mutating func step(to t: CGFloat, stiffness: CGFloat, damping: CGFloat, dt: CGFloat, rest: CGFloat) -> Bool {
@@ -117,53 +119,37 @@ struct Spring {
     }
 }
 
-/// One rope of liquid between the sidebar and the frame round the screen.
+/// The glass bridge between the sidebar and the frame round the screen.
 struct Rope {
-    enum Phase { case oozing, held, thinning, snapped }
-    static let radius: CGFloat = 19
+    enum Phase { case oozing, held, snapped }
+    static let radius: CGFloat = 17
     var a: CGPoint, b: CGPoint
     var phase: Phase = .oozing
     var reach = Flow()        // oozing: how far it has got
-    var thin: CGFloat = 0     // thinning: 0 whole, 1 about to snap
     var left = Spring(), right = Spring() // snapped: what is left at each end
-    var sag = Spring()
-    let snapAt: CGFloat = 0.58
+    var broke = false         // just now: the engine lets chips fly from the break
 
     init(a: CGPoint, b: CGPoint) { self.a = a; self.b = b }
 
     mutating func letGo() {
         switch phase {
-        case .oozing: phase = .snapped; left.x = reach.x; right.x = 0
-        case .held: phase = .thinning
-        default: break
+        case .oozing: left.x = reach.x; right.x = 0
+        case .held: left.x = 0.46; right.x = 0.42; broke = true
+        case .snapped: return
         }
+        phase = .snapped
     }
 
     /// False once nothing of it moves any more.
-    /// `snapped` is set in the step in which it breaks.
-    mutating func step(_ dt: CGFloat, snapped: inout Bool) -> Bool {
-        let hang: CGFloat
-        switch phase {
-        case .oozing: hang = 10
-        case .held: hang = 3
-        case .thinning: hang = 8 + 34 * thin
-        case .snapped: hang = 16
-        }
-        let swinging = sag.step(to: hang, stiffness: 60, damping: 7, dt: dt, rest: 0.05)
+    mutating func step(_ dt: CGFloat) -> Bool {
         switch phase {
         case .oozing:
-            if !reach.step(to: 1, speed: 1.9, dt: dt, inertia: 4) { phase = .held; sag.v += 60 } // it lands with a wobble
+            if !reach.step(to: 1, speed: 2.4, dt: dt, inertia: 7) { phase = .held }
             return true
-        case .held:
-            return swinging
-        case .thinning:
-            // A thick string gives way slowly, then all at once.
-            thin += dt * (0.55 + 2.2 * thin * thin)
-            if thin >= 1 { thin = 1; phase = .snapped; left.x = snapAt; right.x = 1 - snapAt; snapped = true }
-            return true
+        case .held: return false
         case .snapped:
-            let l = left.step(to: 0, stiffness: 70, damping: 11, dt: dt, rest: 0.004)
-            let r = right.step(to: 0, stiffness: 70, damping: 11, dt: dt, rest: 0.004)
+            let l = left.step(to: 0, stiffness: 120, damping: 22, dt: dt, rest: 0.004)
+            let r = right.step(to: 0, stiffness: 120, damping: 22, dt: dt, rest: 0.004)
             return l || r
         }
     }
@@ -171,214 +157,135 @@ struct Rope {
 
     func point(_ t: CGFloat) -> CGPoint {
         let s = t * t * (3 - 2 * t) // leaves and arrives level
-        return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * s + sag.x * 4 * t * (1 - t))
+        return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * s)
     }
-
-    private func thickness(_ t: CGFloat) -> CGFloat {
-        let r = Rope.radius
-        switch phase {
-        case .oozing: // a thin body behind a heavy head
-            let behind = max(0, reach.x - t)
-            return r * (0.62 + 0.38 * min(1, behind * 1.2)) * (t > reach.x - 0.001 ? 0.9 : 1)
-        case .held: return r
-        case .thinning:
-            let d = (t - snapAt) / 0.34, waist = exp(-d * d)
-            let beads = 0.10 * thin * (1 + sin(t * 31)) * waist // the beads that form on a string before it breaks
-            return max(0.7, r * (1 - thin * (0.45 + 0.55 * waist) + beads))
-        case .snapped: return r * 0.42
-        }
-    }
-
-    /// The outline of the part from t0 to t1, as a closed shape.
-    private func ribbon(_ t0: CGFloat, _ t1: CGFloat, _ radius: (CGFloat) -> CGFloat) -> Path {
-        guard t1 - t0 > 0.004 else { return Path() }
-        let n = 28
-        var up: [CGPoint] = [], down: [CGPoint] = []
-        for i in 0...n {
-            let t = t0 + (t1 - t0) * CGFloat(i) / CGFloat(n), p = point(t), q = point(t + 0.01), o = point(t - 0.01)
-            let dx = q.x - o.x, dy = q.y - o.y, len = max(0.001, hypot(dx, dy)), r = radius(t)
-            up.append(CGPoint(x: p.x + dy / len * r, y: p.y - dx / len * r))
-            down.append(CGPoint(x: p.x - dy / len * r, y: p.y + dx / len * r))
-        }
-        var path = Path()
-        path.addLines(up + down.reversed())
-        path.closeSubpath()
-        return path
-    }
+    private func stub(_ len: CGFloat) -> CGFloat { Rope.radius * min(1, max(0, len) * 5) }
 
     /// A place a little way along it, and how thick it is there: what the selected row narrows into.
     var neck: (CGPoint, CGFloat) {
-        let t: CGFloat, r: CGFloat
-        switch phase {
-        case .oozing: t = min(0.3, max(0, reach.x) * 0.5); r = thickness(t)
-        case .held, .thinning: t = 0.3; r = thickness(t)
-        case .snapped: t = min(0.3, max(0, left.x) * 0.5); r = half(t, 0, max(0.004, left.x))
-        }
-        let p = point(t)
-        return (p, max(1, min(r, 8 + max(0, p.x - a.x)))) // while it is short, inside the row
+        let len = phase == .oozing ? reach.x : phase == .held ? 1 : left.x, p = point(min(0.3, max(0, len) * 0.5))
+        return (p, max(1, min(phase == .snapped ? stub(len) : Rope.radius, 8 + max(0, p.x - a.x)))) // while it is short, inside the row
     }
 
     func shape(_ o: LeakOutline) {
-        func stretch(_ t0: CGFloat, _ t1: CGFloat, _ radius: (CGFloat) -> CGFloat) {
-            guard t1 - t0 > 0.004 else { return }
-            let n = 14
-            for i in 0..<n {
-                let u = t0 + (t1 - t0) * CGFloat(i) / CGFloat(n), v = t0 + (t1 - t0) * CGFloat(i + 1) / CGFloat(n)
-                o.line(point(u), point(v), radius(u), radius(v))
-            }
+        func stretch(_ t0: CGFloat, _ t1: CGFloat, _ r: CGFloat) {
+            guard t1 - t0 > 0.004, r > 1 else { return }
+            for i in 0..<14 { o.line(point(t0 + (t1 - t0) * CGFloat(i) / 14), point(t0 + (t1 - t0) * CGFloat(i + 1) / 14), r, r) }
         }
         switch phase {
-        case .oozing:
-            stretch(-0.05, reach.x, thickness)
-            let p = point(reach.x), r = 11 + 10 * min(1, reach.x * 2)
-            o.line(p, CGPoint(x: p.x, y: p.y + 3), r, r)
-        case .held, .thinning: stretch(-0.05, 1.05, thickness)
-        case .snapped:
-            for (end, len) in [(CGFloat(0), max(0, left.x)), (1, max(0, right.x))] where len > 0.004 {
-                let tip = end == 0 ? len : 1 - len
-                stretch(min(end, tip), max(end, tip)) { half($0, end, len) }
-                let p = point(tip), r = bead(len)
-                o.line(p, CGPoint(x: p.x, y: p.y + 4), r, r)
-            }
-        }
-    }
-
-    // Each half pulls back into a bead; the shorter it gets, the fatter, because nothing is lost.
-    private func half(_ t: CGFloat, _ end: CGFloat, _ len: CGFloat) -> CGFloat { 2 + Rope.radius * 0.8 * pow(max(0, 1 - abs(t - end) / len), 2.2) }
-    private func bead(_ len: CGFloat) -> CGFloat { (5 + 11 * (1 - min(1, len / 0.6))) * min(1, len * 7) }
-
-    /// The same as paths, for the parts that get thinner than the outline's grid.
-    func draw(_ add: (Path) -> Void) {
-        func blob(_ t: CGFloat, _ r: CGFloat, _ droop: CGFloat = 0) {
-            let p = point(t)
-            add(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r + droop, width: r * 2, height: r * 2.1)))
-        }
-        switch phase {
-        case .oozing, .held: break
-        case .thinning: add(ribbon(-0.05, 1.05, thickness))
-        case .snapped:
-            for (end, len) in [(CGFloat(0), max(0, left.x)), (1, max(0, right.x))] where len > 0.004 {
-                let tip = end == 0 ? len : 1 - len
-                add(ribbon(min(end, tip), max(end, tip)) { half($0, end, len) })
-                blob(tip, bead(len), 3)
-            }
+        case .oozing: stretch(-0.05, reach.x, Rope.radius)
+        case .held: stretch(-0.05, 1.05, Rope.radius)
+        case .snapped: stretch(-0.05, max(0, left.x), stub(left.x)); stretch(1 - max(0, right.x), 1.05, stub(right.x))
         }
     }
 }
 
-/// A drip that hangs from the frame. Let go, it stretches into a string that thins, snaps and springs back.
-struct Drip {
-    let at: CGFloat, length: CGFloat, r: CGFloat // at: how far along the bottom edge
-    var hang = Spring()
-    var pull: CGFloat = 0, speed: CGFloat = 0    // the drop on its way down, still on its string
-    var falling = false
+/// A splinter in flight.
+struct Chip {
+    var at: CGPoint, v: CGVector, angle: CGFloat, spin: CGFloat, r: CGFloat, age: CGFloat = 0
+    static let life: CGFloat = 0.75
+    var shape: Path { Shards.piece(at, r, angle, 3 + Int(r) % 2) }
+}
 
-    mutating func step(to target: CGFloat, dt: CGFloat) -> (moving: Bool, drop: CGFloat?) {
-        if falling {
-            // Heavy, but the string holds it back until it gets thin.
-            let hold = max(0, 1 - pull / 130)
-            speed += (900 * (1 - hold * 0.88) - speed * (1 + 4 * hold)) * dt
-            pull += speed * dt
-            if pull > 165 {
-                let drop = hang.x + pull
-                falling = false; hang.x += pull * 0.5; hang.v = -340; pull = 0
-                return (true, drop)
+/// Broken glass. Everything here is worked out from fixed numbers, so the same pane always breaks the same way.
+enum Shards {
+    static func noise(_ i: Int) -> CGFloat { let v = sin(CGFloat(i) * 12.9898 + 4.1) * 43758.5453; return v - v.rounded(.down) } // 0 to 1
+
+    static func piece(_ c: CGPoint, _ r: CGFloat, _ angle: CGFloat, _ corners: Int) -> Path {
+        var p = Path()
+        p.addLines((0..<corners).map { i in
+            let a = angle + CGFloat(i) / CGFloat(corners) * 2 * .pi, k = r * [1, 0.62, 0.9, 0.55][i % 4]
+            return CGPoint(x: c.x + cos(a) * k, y: c.y + sin(a) * k)
+        })
+        p.closeSubpath()
+        return p
+    }
+
+    struct Piece { let path: Path; let alpha, glint, seen: CGFloat; let tint: Int }
+
+    /// The pieces of a pane, `t` (0 to 1) after it was hit. Cracks run out from the place; then the pieces fly apart in depth, tumble,
+    /// flash when a side catches the light, and fall.
+    static func pane(_ box: CGRect, tilt: CGFloat, hit: CGPoint, _ t: CGFloat) -> [Piece] {
+        let nx = 10, ny = 6
+        func corner(_ i: Int, _ j: Int) -> CGPoint {
+            let k = j * 31 + i, u = CGFloat(i) / CGFloat(nx), v = CGFloat(j) / CGFloat(ny)
+            let dx = i == 0 || i == nx ? 0 : (noise(k) - 0.5) * 0.9 / CGFloat(nx), dy = j == 0 || j == ny ? 0 : (noise(k + 500) - 0.5) * 0.9 / CGFloat(ny)
+            return CGPoint(x: box.minX + (u + dx) * box.width, y: box.minY + (v + dy) * box.height + tilt * (1 - 2 * u) * (1 - v))
+        }
+        let crack = min(1, t / 0.09), reach = hypot(box.width, box.height) * 0.62
+        var out: [(z: CGFloat, piece: Piece)] = []
+        for j in 0..<ny { for i in 0..<nx {
+            let a = corner(i, j), b = corner(i + 1, j), c = corner(i + 1, j + 1), d = corner(i, j + 1)
+            for (n, tri) in ((i + j) % 2 == 0 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]).enumerated() {
+                let k = (j * nx + i) * 2 + n, m = CGPoint(x: (tri[0].x + tri[1].x + tri[2].x) / 3, y: (tri[0].y + tri[1].y + tri[2].y) / 3)
+                let dx = m.x - hit.x, dy = m.y - hit.y, len = max(30, hypot(dx, dy)), near = max(0, 1 - len / reach)
+                let start = 0.07 + 0.07 * (1 - near) // the middle goes first
+                let fly = max(0, t - start) / (1 - start), far = 1 - pow(1 - fly, 3)
+                let push = box.width * (0.30 + 0.55 * noise(k + 90) + 0.25 * near) * far
+                let z = (noise(k + 33) - 0.35) * 1.5 * far, size = max(0.25, 1 + z) // some come towards the viewer
+                let turn = (noise(k + 7) - 0.5) * 5.5 * far, flip = (0.6 + noise(k + 61)) * 7 * far, lean = noise(k + 17) * 2 * .pi
+                let to = CGPoint(x: m.x + dx / len * push, y: m.y + dy / len * push * 0.85 - 40 * far * near + box.height * 0.9 * fly * fly)
+                let ca = cos(lean), sa = sin(lean), f = cos(flip) // turned about an axis in the pane: squeezed across it
+                var p = Path()
+                p.addLines(tri.map { q in
+                    var x = (q.x - m.x) * size, y = (q.y - m.y) * size
+                    let u = x * ca + y * sa, v = (-x * sa + y * ca) * f
+                    x = u * ca - v * sa; y = u * sa + v * ca
+                    return CGPoint(x: to.x + x * cos(turn) - y * sin(turn), y: to.y + x * sin(turn) + y * cos(turn))
+                })
+                p.closeSubpath()
+                let seen = crack * reach * 1.7 > len ? 1 : CGFloat(0)
+                out.append((z, Piece(path: p, alpha: fly <= 0 ? 1 : pow(1 - fly, 1.15), glint: fly <= 0 ? 0 : pow(abs(sin(flip * 1.0 + lean)), 10), seen: seen, tint: k % 4)))
             }
-            return (true, nil)
-        }
-        let grow = target > hang.x + 1 && abs(hang.v) < 60
-        return (hang.step(to: target, stiffness: grow ? 9 : 85, damping: grow ? 7 : 9, dt: dt, rest: 0.05), nil)
+        } }
+        return out.sorted { $0.z < $1.z }.map(\.piece)
     }
 
-    func shape(_ o: LeakOutline, x: CGFloat, y: CGFloat, sway: CGFloat) {
-        let len = hang.x * sway
-        guard len > 1.5 else { return }
-        let bulb = r * (0.5 + 0.5 * min(1, len / (length * 0.8))), end = y + len + pull
-        let waist = falling ? max(0.7, bulb * 0.62 * pow(max(0, 1 - pull / 172), 1.7)) : bulb * 0.62
-        o.line(CGPoint(x: x, y: y - 6), CGPoint(x: x, y: end - bulb), bulb * 0.62, waist)
-        o.join()
-        o.line(CGPoint(x: x, y: max(y - 6, end - bulb * 1.3)), CGPoint(x: x, y: end - bulb * 0.9), bulb * 0.96, bulb)
-        o.join(9)
-    }
-
-    func draw(x: CGFloat, y: CGFloat, sway: CGFloat, _ add: (Path) -> Void) {
-        let len = hang.x * sway
-        guard len > 1.5 else { return }
-        guard falling else { return } // the outline has it all
-        let grown = min(1, len / (length * 0.8)), bulb = r * (0.5 + 0.5 * grown)
-        func string(_ from: CGFloat, _ to: CGFloat, top: CGFloat, waist: CGFloat) {
-            var p = Path()
-            p.move(to: CGPoint(x: x - top, y: from))
-            p.addCurve(to: CGPoint(x: x - waist, y: to), control1: CGPoint(x: x - waist, y: from + 3), control2: CGPoint(x: x - waist, y: from + (to - from) * 0.4))
-            p.addLine(to: CGPoint(x: x + waist, y: to))
-            p.addCurve(to: CGPoint(x: x + top, y: from), control1: CGPoint(x: x + waist, y: from + (to - from) * 0.4), control2: CGPoint(x: x + waist, y: from + 3))
-            p.closeSubpath()
-            add(p)
-        }
-        let end = y + len + pull, waist = falling ? max(0.7, bulb * 0.62 * pow(max(0, 1 - pull / 172), 1.7)) : bulb * 0.62
-        string(y - 2, end - bulb, top: bulb * 2.2, waist: waist)
-        add(Path(ellipseIn: CGRect(x: x - bulb, y: end - bulb * 2.3, width: bulb * 2, height: bulb * 2.5)))
-        if falling, pull > 30 { // most of it goes with the drop, a little stays at the root
-            let stay = bulb * 0.55 * min(1, (pull - 30) / 60)
-            add(Path(ellipseIn: CGRect(x: x - stay, y: y + len * 0.45 - stay, width: stay * 2, height: stay * 2.6)))
-        }
-    }
+    /// The splinters round the edges of a window without machines: where (in parts of its size), how large, which way.
+    static let scattered: [(x: CGFloat, y: CGFloat, r: CGFloat, angle: CGFloat, corners: Int)] = [
+        (0.07, 0.20, 44, 0.4, 4), (0.15, 0.47, 25, 2.1, 3), (0.06, 0.74, 56, 1.2, 4), (0.21, 0.88, 30, 0.2, 3), (0.24, 0.13, 27, 1.7, 3), (0.13, 0.33, 11, 0.9, 3),
+        (0.93, 0.17, 54, 2.6, 4), (0.84, 0.40, 22, 0.6, 3), (0.94, 0.62, 40, 3.4, 4), (0.80, 0.86, 48, 5.1, 4), (0.75, 0.11, 24, 4.0, 3), (0.88, 0.75, 12, 1.1, 3), (0.19, 0.67, 10, 2.8, 3), (0.70, 0.24, 9, 0.3, 3)]
 }
 
-struct Drop { var x: CGFloat, y: CGFloat, v: CGFloat, r: CGFloat }
-
-/// Some of what covered the picture clings to it and crawls down later, a heavy bead with a thinning trail. In parts of the picture's height.
-struct Run {
-    let x: CGFloat, r: CGFloat, speed: CGFloat, wait: CGFloat
-    var head: CGFloat, tail: CGFloat, age: CGFloat = 0
-    mutating func step(_ dt: CGFloat) -> Bool {
-        age += dt
-        let t = max(0, age - wait)
-        // It creeps, stops for a moment and slips on.
-        head += speed * dt * min(1, t * 2) * (0.35 + 0.65 * (0.5 + 0.5 * sin(t * 3.1 + x * 20)))
-        tail += (head - tail) * dt * (0.5 + t * 0.55)
-        return tail < 1.04
-    }
-}
-
-/// The liquid's movement. It keeps no clock of its own: a display link steps it while something moves and stops when it settles,
+/// The glass's movement. It keeps no clock of its own: a display link steps it while something moves and stops when it settles,
 /// so a window at rest costs nothing.
 final class LeakEngine: NSObject, ObservableObject {
-    /// Counts the frames. An object of its own, so that only the views that draw liquid are made again for each one, not the window.
+    /// Counts the frames. An object of its own, so that only the views that draw glass are made again for each one, not the window.
     final class Ticker: ObservableObject { @Published fileprivate(set) var frame = 0 }
     let ticker = Ticker()
-    weak var canvas: NSView? // where the liquid is drawn
+    weak var canvas: NSView? // where the glass is drawn
     private(set) var state = LeakState()
     private(set) var ropes: [Rope] = []
     private(set) var wrap = Flow()
     private(set) var fill = Flow() // a panel: 0 none, 1 open
     private var panelRect = CGRect.zero // of the panel that is open, or was last
     private var panelGoal = CGRect.zero // it glides there when another panel takes over
-    private(set) var drips = [Drip(at: 0.645, length: 46, r: 9), Drip(at: 0.803, length: 84, r: 13), Drip(at: 0.921, length: 34, r: 8)]
-    /// The ones along the top of an empty window. `at` is a part of its width.
-    private(set) var eaves = [(0.067, 34, 10), (0.152, 96, 17), (0.252, 22, 8), (0.335, 62, 13), (0.573, 26, 7.5), (0.682, 84, 15), (0.781, 24, 8), (0.867, 128, 18), (0.944, 48, 11)]
-        .map { Drip(at: $0.0, length: $0.1, r: $0.2) }
+    /// The splinters of an empty window: 0 all in the middle, 1 in their places.
+    private(set) var scatter = Spring(x: 1)
     private(set) var side = Flow(x: 1) // how much of the sidebar is there
-    /// An installer is held over the empty window: the drips reach for it.
+    /// An installer is held over the empty window: the splinters close in on it.
     var reaching = false { didSet { if reaching != oldValue { wake() } } }
-    private var firstDrop = false
-    private(set) var small = false // the name in the liquid leaves room for how far the installation is
-    private(set) var drops: [Drop] = []
-    private(set) var runs: [Run] = []
-    private(set) var bulges: [String: Spring] = [:]
-    static let columns = 48
-    private(set) var cover = [CGFloat](repeating: 1, count: LeakEngine.columns + 1) // how much of the picture is covered, 1 = as stopped
+    private(set) var small = false // the name on the glass leaves room for how far the installation is
+    private(set) var chips: [Chip] = []
+    private(set) var bulges: [String: Spring] = [:] // the light beside the other running machines
+    private(set) var cover: CGFloat = 1 // how much of the picture the pane covers, 1 = as stopped
+    private(set) var burst: CGFloat = 1 // how far the pane has flown apart, 1 = all gone
+    private(set) var pulse: CGFloat = 1 // the light that runs along the bridge and round the frame once it has closed, 1 = over
+    private(set) var sweep: CGFloat = 1 // the band of light that crosses the glass when something happens, 1 = back in its place
+    private(set) var spin = Spring()    // of the star, in degrees
+    private var spinGoal: CGFloat = 0
+    private var coverSpeed: CGFloat = 0
+    private var started = false
     private(set) var time: CGFloat = 0
     let outline = LeakOutline()
-    private var coverSpeed = [CGFloat](repeating: 0, count: LeakEngine.columns + 1)
-    private var dripPending = false, nextDrip: CGFloat = 1.5, started = false
     /// How much faster than thick liquid really is: a window has to answer at once.
     static let pace: CGFloat = 1.9
     private var link: CADisplayLink?
+    private var busy = false, calm = false
     private var last: CFTimeInterval = 0 // the time shown by the frame before
     private weak var view: NSView?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
-    var motion: LiquidMotion = .current
+    var motion: GlassMotion = .current
     /// With `.clean` there is no liquid to be seen: nothing moves, and machines' windows open and close at once.
     var look = DarkLook.liquid {
         didSet {
@@ -390,7 +297,7 @@ final class LeakEngine: NSObject, ObservableObject {
         }
     }
     private func motionChanged() {
-        let now = look == .clean ? .off : LiquidMotion.current
+        let now = look == .clean ? .off : GlassMotion.current
         guard motion != now else { return }
         motion = now
         wake()
@@ -419,12 +326,14 @@ final class LeakEngine: NSObject, ObservableObject {
 
     private var running: Bool { state.rows.first { $0.id == state.selected }?.running ?? false }
     private var on: Bool { running || state.panel != nil } // there is something on the right to hold on to
-    var coverLevel: CGFloat { cover[LeakEngine.columns / 6] } // where the machine's name stands
     var wrapped: CGFloat { wrap.x }
-    /// While a system is installed the liquid rises: from under a third of the picture to nearly all of it.
+    /// While a system is installed the pane rises: from under a third of the picture to nearly all of it.
     private var held: CGFloat { state.level.map { (0.365 + 0.58 * CGFloat($0)) / 0.70 } ?? 0 }
 
-    func rowY(_ i: Int) -> CGFloat { LeakGeometry.listTop + 4 + LeakGeometry.rowHeight / 2 + CGFloat(i) * LeakGeometry.rowStep - scroll }
+    func rowY(_ i: Int) -> CGFloat {
+        let dy = state.rows.indices.contains(i) ? (rowOffsets[state.rows[i].id] ?? 0) : 0
+        return LeakGeometry.listTop + 4 + LeakGeometry.rowHeight / 2 + CGFloat(i) * LeakGeometry.rowStep - scroll + dy
+    }
 
     /// The part of the selected row that the list shows: its middle and half its height. Nothing once it is scrolled away.
     var pool: (y: CGFloat, half: CGFloat)? {
@@ -437,7 +346,7 @@ final class LeakEngine: NSObject, ObservableObject {
 
     private var newY: CGFloat { state.geometry.size.height - LeakGeometry.listBottom / 2 }
 
-    /// The box the liquid makes on the right: the frame round the screen, the panel, or something on the way between them.
+    /// The box the glass makes on the right: the frame round the screen, the panel, or something on the way between them.
     private var body: CGRect {
         let screen = state.geometry.screen.insetBy(dx: -12, dy: -12)
         return running || fill.x <= 0 && state.panel == nil ? mix(screen, panelRect, fill.x) : panelRect
@@ -445,7 +354,7 @@ final class LeakEngine: NSObject, ObservableObject {
     private func mix(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> CGRect {
         CGRect(x: a.minX + (b.minX - a.minX) * t, y: a.minY + (b.minY - a.minY) * t, width: a.width + (b.width - a.width) * t, height: a.height + (b.height - a.height) * t)
     }
-    /// The panel as far as it has filled: out of the frame round a running machine's screen, or out of the drop where the rope lands.
+    /// The panel as far as it has filled: out of the frame round a running machine's screen, or out of the place where the bridge lands.
     var filled: CGRect? {
         guard fill.x > 0.002 else { return nil }
         if wrap.x >= 1 { return mix(state.geometry.screen.insetBy(dx: -12, dy: -12), panelRect, fill.x) }
@@ -460,11 +369,20 @@ final class LeakEngine: NSObject, ObservableObject {
         guard state.panel == .new || i != nil else { return nil }
         let y = pool?.y ?? (rowY(i ?? 0) < g.size.height / 2 ? LeakGeometry.listTop + 2 : g.size.height - LeakGeometry.listBottom - 2)
         let to = body, low = to.minY + 36
-        // In the black sidebar it comes out of the pool under the selected row instead.
+        // Without a glass sidebar it comes out of the piece under the selected row instead.
         return (CGPoint(x: look == .black ? 190 : LeakGeometry.sidebar - 6, y: y), CGPoint(x: to.minX + 16, y: min(max(y, low), max(low, to.maxY - 36))))
     }
 
     private var scroll: CGFloat = 0
+    private var rowOffsets: [String: CGFloat] = [:]
+    /// How far rows are from their places while one is dragged: the pool, the rope and the bulges stay with them.
+    /// After a move the offsets stay until update(_:) brings the new order, so nothing is drawn in between.
+    func setRowOffsets(_ offsets: [String: CGFloat]) {
+        guard offsets != rowOffsets else { return }
+        rowOffsets = offsets
+        if let last = ropes.indices.last, ropes[last].phase == .held || ropes[last].phase == .oozing, let (a, b) = ends() { ropes[last].a = a; ropes[last].b = b }
+        canvas?.needsDisplay = true
+    }
     /// The list was scrolled. Drawn at once: a rope that trails its machine by a frame looks torn off.
     func scrolled(to y: CGFloat) {
         guard y != scroll else { return }
@@ -515,14 +433,16 @@ final class LeakEngine: NSObject, ObservableObject {
         guard new != state || !started else { return }
         let old = state
         state = new
+        if old.rows.map(\.id) != new.rows.map(\.id) { rowOffsets = [:] }
         guard new.geometry.size.width > 0 else { return }
         notePicture()
         if let p = new.panel { panelGoal = p == .new ? new.geometry.tallPanel : new.geometry.panel }
         if old.panel == nil || old.geometry != new.geometry || fill.x < 0.02 { panelRect = panelGoal }
-        if started, old.selected != new.selected { runs = [] } // another picture
+        if started, old.selected != new.selected { cover = running ? held : 1; coverSpeed = 0; burst = 1 } // another picture: nothing breaks
         if !started || old.geometry.size.width == 0 { started = true; settle(); welcome(); return }
+        if old.panel != new.panel { sweep = 0 }
         if old.source != new.source, on, wrap.x > 0.3 || fill.x > 0.3, let last = ropes.indices.last, let (a, b) = ends() {
-            ropes[last].letGo()          // the old one stretches and snaps while a new one oozes out
+            ropes[last].letGo()          // the old one breaks while a new one sets out
             ropes.append(Rope(a: a, b: b))
         } else if let last = ropes.indices.last, ropes[last].phase == .held || ropes[last].phase == .oozing, let (a, b) = ends(), old.source == new.source {
             ropes[last].a = a; ropes[last].b = b // scrolled or resized: stay attached
@@ -530,11 +450,10 @@ final class LeakEngine: NSObject, ObservableObject {
         wake()
     }
 
-    /// Opened without any machines: the liquid runs down from the top.
+    /// Opened without any machines: the splinters fly to their places.
     private func welcome() {
         guard state.empty, !manual, motion != .off else { return }
-        for i in eaves.indices { eaves[i].hang = Spring() }
-        firstDrop = true
+        scatter = Spring()
         wake()
     }
 
@@ -551,32 +470,23 @@ final class LeakEngine: NSObject, ObservableObject {
     /// Straight to how things end up, without the way there.
     func settle() {
         let on = running
-        cover = cover.map { _ in on ? held : 1 }
+        cover = on ? held : 1; coverSpeed = 0; burst = 1; pulse = 1; sweep = 1; spin = Spring(); spinGoal = 0
         small = on && state.level != nil
         side = Flow(x: state.empty ? 0 : 1)
-        for i in eaves.indices { eaves[i].hang = Spring(x: state.empty ? eaves[i].length : 0); eaves[i].falling = false; eaves[i].pull = 0; eaves[i].speed = 0 }
-        firstDrop = false
-        coverSpeed = coverSpeed.map { _ in 0 }
+        scatter = Spring(x: 1)
         wrap = Flow(x: on ? 1 : 0)
         fill = Flow(x: state.panel == nil ? 0 : 1)
         panelRect = panelGoal
         ropes = []
         if self.on, let (a, b) = ends() {
             var r = Rope(a: a, b: b)
-            r.phase = .held; r.reach.x = 1; r.sag.x = 3
+            r.phase = .held; r.reach.x = 1
             ropes = [r]
         }
-        for i in drips.indices { drips[i].hang = Spring(x: on && state.panel == nil ? dripLength(i) : 0); drips[i].falling = false; drips[i].pull = 0; drips[i].speed = 0 }
-        drops = []; runs = []; dripPending = false
+        chips = []
         bulges = [:]
         for r in state.rows { bulges[r.id] = Spring(x: r.running && r.id != state.source ? 1 : 0) }
         ticker.frame += 1
-    }
-
-    /// Shorter where the row of buttons runs under it.
-    private func dripLength(_ i: Int) -> CGFloat {
-        let d = drips[i]
-        return d.at * state.geometry.screen.width < 590 ? min(d.length, 24) : d.length
     }
 
     private var visible: Bool { view?.window?.occlusionState.contains(.visible) ?? false }
@@ -589,16 +499,23 @@ final class LeakEngine: NSObject, ObservableObject {
             l.add(to: .main, forMode: .common)
             link = l
         }
-        link?.preferredFrameRateRange = motion == .always ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60) : CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        rate(calm: false)
+    }
+
+    /// All the frames the display has while something happens; few for the slow shimmer that never ends, which would keep the processor busy.
+    private func rate(calm: Bool) {
+        guard self.calm != calm || link?.preferredFrameRateRange.preferred == 0 else { return }
+        self.calm = calm
+        link?.preferredFrameRateRange = calm ? CAFrameRateRange(minimum: 12, maximum: 20, preferred: 15) : CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
     }
 
     private func stop() { link?.invalidate(); link = nil; last = 0 }
 
     @objc private func tick(_ l: CADisplayLink) {
-        // By the time that went by, not by the frame rate: a frame that comes late must not slow the liquid down.
+        // By the time that went by, not by the frame rate: a frame that comes late must not slow the glass down.
         let dt = l.targetTimestamp - (last > 0 ? last : l.timestamp)
         last = l.targetTimestamp
-        if !step(CGFloat(min(0.1, max(0.002, dt)))) { stop() }
+        if !step(CGFloat(min(0.1, max(0.002, dt)))) { stop() } else { rate(calm: !busy) }
     }
 
     /// Moves everything on by this many seconds. False once it is all at rest.
@@ -609,6 +526,7 @@ final class LeakEngine: NSObject, ObservableObject {
         let n = max(1, Int((dt / 0.0085).rounded(.up)))
         for _ in 0..<n { moving = advance(dt / CGFloat(n)) }
         ticker.frame += 1
+        busy = moving
         return moving || motion == .always
     }
 
@@ -616,42 +534,31 @@ final class LeakEngine: NSObject, ObservableObject {
         time += dt
         var moving = false
         let on = running, g = state.geometry
-        // Starting: the picture drains, the rope leaves the sidebar, the frame closes, each before the last is done. Stopping is the way back.
-        let average = cover.reduce(0, +) / CGFloat(cover.count)
-        moving = pour(to: on ? held : wrap.x < 0.92 ? 1 : average, dt) || moving
-        if on, state.level != nil { small = true } else if !on || average < 0.02 { small = false }
+        // Starting: the pane breaks, the bridge leaves the sidebar, the frame closes, each before the last is done. Stopping: a new
+        // pane slides up over the picture.
+        if on, state.level == nil, cover > 0.45 { cover = 0; coverSpeed = 0; burst = 0; sweep = 0; turn(360) }
+        if burst < 1 { burst = min(1, burst + dt / 2.5); moving = true }
+        if pulse < 1 { pulse = min(1, pulse + dt / 1.15); moving = true }
+        if sweep < 1 { sweep = min(1, sweep + dt / 1.6); moving = true }
+        if spin.step(to: spinGoal, stiffness: 26, damping: 5.4, dt: dt, rest: 0.05) { moving = true }
+        else if spinGoal != 0 { spinGoal = 0; spin = Spring() } // whole turns: it looks the same
+        let goal = on ? held : wrap.x < 0.92 ? 1 : cover
+        coverSpeed += ((goal - cover) * 46 - coverSpeed * 13.6) * dt
+        cover += coverSpeed * dt
+        if abs(coverSpeed) < 0.004, abs(goal - cover) < 0.002 { cover = goal; coverSpeed = 0 } else { moving = true }
+        if on, state.level != nil { small = true } else if !on || cover < 0.02 { small = false }
         if side.step(to: state.empty ? 0 : 1, speed: 3, dt: dt, inertia: 10) { moving = true }
-        if state.empty || eaves.contains(where: { $0.hang.x != 0 || $0.falling }) {
-            for i in eaves.indices {
-                let r = eaves[i].step(to: state.empty ? eaves[i].length * (reaching ? 1.5 : 1) : 0, dt: dt)
-                moving = r.moving || moving
-                if let drop = r.drop {
-                    let x = g.size.width * eaves[i].at
-                    drops.append(Drop(x: x, y: LeakGeometry.top + drop, v: 330, r: eaves[i].r * 0.95))
-                    drops.append(Drop(x: x + 0.6, y: LeakGeometry.top + drop - 40, v: 200, r: 2.8))
-                }
-            }
-            if firstDrop, state.empty, eaves[7].hang.x > eaves[7].length * 0.93 { firstDrop = false; eaves[7].falling = true; eaves[7].speed = 0; moving = true }
-            if motion == .always, state.empty {
-                nextDrip -= dt
-                if nextDrip < 0 { nextDrip = .random(in: 2.5...6); let i = Int.random(in: 0..<eaves.count); if !eaves[i].falling, eaves[i].hang.x > eaves[i].length * 0.9 { eaves[i].falling = true; eaves[i].speed = 0 } }
-            }
-        }
-        if on, state.level == nil, average > 0.8, runs.isEmpty, coverSpeed[0] < -0.05 {
-            runs = [(0.09, 9, 0.52, 0, 0.40), (0.21, 5, 0.40, 0.25, 0.47), (0.45, 11, 0.60, 0.1, 0.38), (0.63, 6, 0.36, 0.3, 0.52), (0.87, 10, 0.48, 0.15, 0.43)]
-                .map { Run(x: $0.0, r: $0.1, speed: $0.2, wait: $0.3 + 0.25, head: $0.4, tail: $0.4 - 0.03) }
-        }
-        if !on, average > 0.6 { runs = [] } // under the liquid again
-        for i in runs.indices { if runs[i].step(dt) { moving = true } }
-        runs.removeAll { $0.tail >= 1.04 }
+        if state.empty, scatter.step(to: reaching ? 0.8 : 1, stiffness: 42, damping: 9, dt: dt, rest: 0.002) { moving = true }
         let held = ropes.last.map { $0.phase == .held || $0.phase == .oozing && $0.reach.x > 0.8 } ?? false
         let open = state.panel != nil
-        if self.on, side.x > 0.7, open || average < 0.85 || state.level != nil, !(ropes.last.map { $0.phase == .held || $0.phase == .oozing } ?? false), let (a, b) = ends() {
+        if self.on, side.x > 0.7, open || cover < 0.85 || state.level != nil, !(ropes.last.map { $0.phase == .held || $0.phase == .oozing } ?? false), let (a, b) = ends() {
             ropes.append(Rope(a: a, b: b)); moving = true
         }
         if !self.on, wrap.x < 0.6, fill.x < 0.3, let last = ropes.indices.last, ropes[last].phase == .held || ropes[last].phase == .oozing { ropes[last].letGo(); moving = true }
         let close: CGFloat = on ? (held || wrap.x > 0.3 ? 1 : wrap.x) : 0
-        if wrap.step(to: close, speed: on ? 1.15 : 1.7, dt: dt) { moving = true }
+        let closing = wrap.x < 1
+        if wrap.step(to: close, speed: on ? 1.5 : 1.7, dt: dt) { moving = true }
+        if closing, wrap.x >= 1, !open { pulse = 0; moving = true }
         if panelRect != panelGoal {
             panelRect = mix(panelRect, panelGoal, 1 - exp(-dt * 16))
             if abs(panelRect.height - panelGoal.height) < 0.5 { panelRect = panelGoal }
@@ -662,37 +569,24 @@ final class LeakEngine: NSObject, ObservableObject {
         if fill.step(to: open ? (landed || fill.x > 0 || wrap.x > 0.3 ? 1 : 0) : 0, speed: 3.4, dt: dt, inertia: 12) { moving = true }
         if let last = ropes.indices.last, ropes[last].phase == .held || ropes[last].phase == .oozing, self.on, let (a, b) = ends() { ropes[last].a = a; ropes[last].b = b }
         for i in ropes.indices {
-            var snapped = false
-            moving = ropes[i].step(ropes[i].phase == .oozing && open ? dt * 2.2 : dt, snapped: &snapped) || moving
-            if snapped { // the beads on the string have nothing left to hold on to
-                for (t, r) in [(CGFloat(0.50), CGFloat(3.4)), (0.57, 5.2), (0.66, 2.6)] {
-                    let p = ropes[i].point(t)
-                    drops.append(Drop(x: p.x, y: p.y, v: -30 + 20 * r, r: r))
+            if ropes[i].broke {
+                ropes[i].broke = false
+                for k in 0..<9 {
+                    let u = Shards.noise(k + 40), w = Shards.noise(k + 60) - 0.5, p = ropes[i].point(0.36 + 0.3 * u)
+                    chips.append(Chip(at: CGPoint(x: p.x, y: p.y + w * 24), v: CGVector(dx: (u - 0.5) * 190, dy: w * 330 - 60), angle: u * 6, spin: w * 14, r: 4 + 8 * Shards.noise(k + 80)))
                 }
+                moving = true
             }
+            moving = ropes[i].step(ropes[i].phase == .oozing && open ? dt * 2.2 : dt) || moving
         }
         ropes.removeAll { $0.gone }
 
-        let full = wrap.x > 0.9
-        if on, wrap.x < 0.5 { dripPending = true }
-        for i in drips.indices {
-            let r = drips[i].step(to: on && full && !open ? dripLength(i) : 0, dt: dt)
-            moving = r.moving || moving
-            if let drop = r.drop {
-                let x = g.screen.minX + g.screen.width * drips[i].at, y = g.screen.maxY + 10
-                drops.append(Drop(x: x, y: y + drop, v: 330, r: drips[i].r * 0.95))
-                drops.append(Drop(x: x + 0.6, y: y + drop - 34, v: 210, r: 2.6)) // what the string leaves behind
-                drops.append(Drop(x: x - 0.4, y: y + drop - 52, v: 150, r: 1.7))
-            }
+        for i in chips.indices {
+            chips[i].age += dt; chips[i].v.dy += 620 * dt; chips[i].angle += chips[i].spin * dt
+            chips[i].at.x += chips[i].v.dx * dt; chips[i].at.y += chips[i].v.dy * dt
         }
-        if dripPending, full, !open, drips[1].hang.x > dripLength(1) * 0.93 { dripPending = false; drips[1].falling = true; drips[1].speed = 0; moving = true }
-        if motion == .always, on, full, !open {
-            nextDrip -= dt
-            if nextDrip < 0 { nextDrip = .random(in: 2.5...6); let i = Int.random(in: 0..<drips.count); if !drips[i].falling, drips[i].hang.x > dripLength(i) * 0.9 { drips[i].falling = true; drips[i].speed = 0 } }
-        }
-        for i in drops.indices { drops[i].v += 1500 * dt; drops[i].y += drops[i].v * dt }
-        drops.removeAll { $0.y > g.size.height + 60 }
-        if !drops.isEmpty { moving = true }
+        chips.removeAll { $0.age > Chip.life }
+        if !chips.isEmpty { moving = true }
 
         for r in state.rows {
             var s = bulges[r.id] ?? Spring()
@@ -704,43 +598,22 @@ final class LeakEngine: NSObject, ObservableObject {
         return moving
     }
 
-    /// The liquid over the picture, column by column. Each clings to the glass a little differently and drags its neighbours along,
-    /// so it slides off in tongues and levels out.
-    private func pour(to target: CGFloat, _ dt: CGFloat) -> Bool {
-        var moving = false
-        let n = LeakEngine.columns
-        for i in 0...n {
-            let u = CGFloat(i)
-            let cling = 0.5 + 0.5 * sin(u * 0.61 + 1.3) * sin(u * 0.23 + 0.4) // 0 slippery, 1 sticky
-            let gap = target - cover[i]
-            let want = max(-1.5, min(1.5, gap * 5)) * (1.25 - 0.85 * cling)
-            coverSpeed[i] += (want - coverSpeed[i]) * min(1, dt * 6)
-        }
-        let old = cover
-        for i in 0...n {
-            let l = old[max(0, i - 1)], r = old[min(n, i + 1)]
-            cover[i] = old[i] + coverSpeed[i] * dt + (l + r - 2 * old[i]) * min(0.4, dt * 14)
-            if abs(coverSpeed[i]) > 0.004 || abs(target - cover[i]) > 0.002 { moving = true }
-        }
-        if !moving { for i in 0...n { cover[i] = target; coverSpeed[i] = 0 } }
-        return moving
+    /// The light on the glass moves along while the motion is set to Always.
+    var shine: CGFloat {
+        let rest: CGFloat = motion == .always ? 0.5 + 0.5 * sin(time * 0.35) : 0.32
+        guard sweep < 1 else { return rest }
+        let t = sweep * sweep * (3 - 2 * sweep), x = rest + t * 0.98 // out on the right, in again on the left
+        return x > 0.9 ? x - 0.98 : x
     }
-
-    /// The surface over a picture of this size: the y of each column, from the top.
-    func surface(_ size: CGSize) -> [CGPoint] {
-        let n = LeakEngine.columns
-        return (0...n).map { i in
-            let u = CGFloat(i) / CGFloat(n), swell = motion == .always ? time : 0
-            let wave = 4 * sin(u * 5.8 + 0.6 + swell * 0.9) + 2.4 * sin(u * 13.3 - swell * 0.7)
-            return CGPoint(x: u * size.width, y: size.height * (1.045 - 0.70 * cover[i]) + wave)
-        }
-    }
-
-    func sway(_ i: Int) -> CGFloat { motion == .always ? 1 + 0.12 * sin(time * 1.1 + CGFloat(i) * 2.1) : 1 }
+    var glare: CGFloat { sweep < 1 ? 1 + 2.2 * sin(sweep * .pi) : 1 }
+    /// The star turns when a machine starts, and when the pointer comes over it.
+    func turn(_ by: CGFloat) { if spinGoal == 0 { spinGoal = by } }
+    func nudge() { guard motion != .off else { return }; turn(360); wake() }
+    func drift(_ i: Int) -> CGFloat { motion == .always ? sin(time * 0.7 + CGFloat(i) * 2.1) : 0 }
 }
 
-/// The outline of all the liquid as one smooth curve. Every part gives its distance to each point of a coarse grid; where two parts
-/// come close the distances are blended, which rounds the corner between them the way surface tension does. The curve is then traced
+/// The outline of all the glass as one smooth curve. Every part gives its distance to each point of a coarse grid; where two parts
+/// come close the distances are blended, which rounds the corner between them like a melted seam. The curve is then traced
 /// where the distance is zero and filled as an ordinary path, so its edge is as sharp as text on any screen.
 final class LeakOutline {
     private let step: CGFloat = 3, reach: CGFloat = 34 // reach: how far apart two parts can pull at each other
@@ -894,99 +767,155 @@ final class LeakOutline {
     }
 }
 
-/// Fills paths with liquid through Core Graphics, about a millisecond for the whole window. The snapshots of the window are made the
-/// same way, so they show the very edges that are on screen.
-struct LiquidSurface: NSViewRepresentable {
+/// Draws through Core Graphics, on the graphics chip. The snapshots of the window are made the same way, so they show the very edges that are on screen.
+struct GlassSurface: NSViewRepresentable {
     let frame: Int // redraws when it changes
+    var dark = true
     var made: ((NSView) -> Void)? = nil
     let paint: (CGContext, CGSize) -> Void
 
     final class Surface: NSView {
         var paint: ((CGContext, CGSize) -> Void)?
-        var drawn = -1
+        var drawn = -1, dark = true
         override var isFlipped: Bool { true }
         override var isOpaque: Bool { false }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func isAccessibilityElement() -> Bool { false }
-        override func makeBackingLayer() -> CALayer {
-            let l = super.makeBackingLayer()
-            l.contentsFormat = .RGBA8Uint // two flat colours need no more, also on a wide colour screen
-            return l
-        }
         override func draw(_ dirty: NSRect) {
             guard let c = NSGraphicsContext.current?.cgContext else { return }
-            c.setFillColor(LeakColor.hex(0xF7F3EA).cgColor)
             c.setShouldAntialias(true)
-            c.setStrokeColor(LeakColor.hex(0xF7F3EA).withAlphaComponent(0.4).cgColor)
-            c.setLineWidth(1.5 / max(1, window?.backingScaleFactor ?? 2))
             paint?(c, bounds.size)
         }
-    }
-    /// Cream on near black is a hard edge even smoothed over one pixel: a faint line round the shape spreads it over two.
-    static func fill(_ p: CGPath, _ c: CGContext) {
-        c.addPath(p)
-        c.drawPath(using: .fillStroke)
     }
     func makeNSView(context: Context) -> Surface {
         let v = Surface()
         v.wantsLayer = true
+        v.layer?.drawsAsynchronously = true // on the graphics chip: at Retina size the processor needs longer than a frame
         v.layerContentsRedrawPolicy = .duringViewResize
         made?(v)
         return v
     }
     func updateNSView(_ v: Surface, context: Context) {
         v.paint = paint
-        if v.drawn != frame { v.drawn = frame; v.needsDisplay = true }
+        if v.drawn != frame || v.dark != dark { v.drawn = frame; v.dark = dark; v.needsDisplay = true }
     }
 }
 
-/// Draws the liquid under everything else in the window: the outline, and on top the strings that are too thin for its grid.
+/// How glass is painted: a thin body that is brighter at the top, a band of light across it, and an edge that catches the light.
+struct GlassPaint {
+    let c: CGContext, size: CGSize, dark: Bool
+    var shine: CGFloat = 0.32, glare: CGFloat = 1
+    fileprivate static let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    private static func color(_ v: UInt32, _ a: CGFloat) -> CGColor { LeakColor.hex(v).withAlphaComponent(a).cgColor }
+
+    private func gradient(_ stops: [(CGFloat, UInt32, CGFloat)], _ a: CGPoint, _ b: CGPoint) {
+        guard let g = CGGradient(colorsSpace: Self.space, colors: stops.map { Self.color($0.1, $0.2) } as CFArray, locations: stops.map(\.0)) else { return }
+        c.drawLinearGradient(g, start: a, end: b, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    }
+
+    /// The body, inside whatever is clipped to. It depends only on the place in the window, so pieces painted side by side have no seam.
+    func body(_ k: CGFloat = 1) {
+        let end = CGPoint(x: 0, y: size.height)
+        gradient(dark ? [(0, 0xD8CCFF, 0.22 * k), (0.5, 0xB9A6F7, 0.17 * k), (1, 0xA9B8FA, 0.19 * k)]
+                      : [(0, 0xFFFFFF, 0.72 * k), (0.5, 0xFFFFFF, 0.52 * k), (1, 0xF3FBFF, 0.62 * k)], .zero, end)
+        let x = size.width * (shine * 1.5 - 0.3), w = size.width * 0.17, a = min(0.6, (dark ? 0.10 : 0.34) * glare) * k, c = min(0.35, 0.12 * (glare - 1)) * k
+        gradient([(0, 0x8FE6FF, 0), (0.2, 0x8FE6FF, c), (0.42, 0xFFFFFF, a), (0.5, 0xFFFFFF, a * 0.35), (0.58, 0xFFFFFF, a * 0.8), (0.8, 0xFF7ADF, c), (1, 0xFF7ADF, 0)], CGPoint(x: x, y: 0), CGPoint(x: x + w * 2, y: w))
+    }
+
+    /// The edge of a shape, on its inner side.
+    func edge(_ p: CGPath, _ box: CGRect, _ k: CGFloat = 1, soft: Bool = true) {
+        c.saveGState()
+        c.addPath(p); c.clip()
+        if soft { for (w, a) in [(CGFloat(20), CGFloat(0.035)), (12, 0.05), (6, 0.08)] {
+            c.addPath(p); c.setLineWidth(w); c.setStrokeColor(Self.color(dark ? 0xCDBBFF : 0xFFFFFF, a * k * (dark ? 1 : 2.4))); c.strokePath()
+        } }
+        c.addPath(p); c.setLineWidth(2.6); c.replacePathWithStrokedPath(); c.clip()
+        gradient(dark ? [(0, 0xFFFFFF, 0.95 * k), (0.2, 0xC9A6FF, 0.75 * k), (0.42, 0xFF6FDB, 0.70 * k), (0.62, 0x6FDCFF, 0.70 * k), (0.82, 0xB79CFF, 0.60 * k), (1, 0xFFFFFF, 0.90 * k)]
+                      : [(0, 0xFFFFFF, 1 * k), (0.25, 0xFFFFFF, 0.90 * k), (0.48, 0xFF6FDB, 0.60 * k), (0.72, 0x9B7DF5, 0.60 * k), (1, 0x4FC3F0, 0.85 * k)],
+                 CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.minX + box.width * 0.35, y: box.maxY))
+        c.restoreGState()
+    }
+
+    func piece(_ p: Path, _ k: CGFloat = 1, soft: Bool = false) {
+        let path = p.cgPath
+        c.saveGState(); c.addPath(path); c.clip(); body(k); c.restoreGState()
+        edge(path, path.boundingBoxOfPath, k, soft: soft)
+    }
+}
+
+/// The ground under the glass: night, or lavender by day, with a few large soft lights for the glass to catch.
+struct LeakGround: View {
+    @Environment(\.colorScheme) private var scheme
+
+    private func light(_ v: UInt32, _ a: Double, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> some View {
+        let c = Color(nsColor: LeakColor.hex(v))
+        return RadialGradient(colors: [c.opacity(a), c.opacity(a * 0.45), c.opacity(0)], center: UnitPoint(x: x, y: y), startRadius: 0, endRadius: r)
+    }
+    var body: some View {
+        GeometryReader { g in
+            let d = max(g.size.width, g.size.height), dark = scheme == .dark
+            ZStack {
+                LeakColor.ground
+                light(dark ? 0x7B5BE0 : 0xFFFFFF, dark ? 0.55 : 0.85, 0.94, 0.02, d * 0.62)
+                light(dark ? 0x2A9FD0 : 0x9BE2FB, dark ? 0.44 : 0.80, 0.02, 1.0, d * 0.58)
+                light(dark ? 0xD93BB0 : 0xFF9FE2, dark ? 0.38 : 0.72, 0.86, 1.05, d * 0.52)
+                light(dark ? 0x8B6CF2 : 0xB79CFF, dark ? 0.34 : 0.55, 0.10, 0.08, d * 0.36)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Draws the glass under everything else in the window: one shape for the sidebar, the bridge and the frame.
 struct LeakCanvas: View {
     let engine: LeakEngine
     @ObservedObject private var ticker: LeakEngine.Ticker
+    @Environment(\.colorScheme) private var scheme
     init(engine: LeakEngine) { self.engine = engine; ticker = engine.ticker }
 
     var body: some View {
-        LiquidSurface(frame: ticker.frame, made: { [engine] in engine.canvas = $0 }) { [engine] ctx, size in
-            func fill(_ p: Path) { LiquidSurface.fill(p.cgPath, ctx) }
-            let o = engine.outline
+        let dark = scheme == .dark
+        GlassSurface(frame: ticker.frame, dark: dark, made: { [engine] in engine.canvas = $0 }) { [engine] ctx, size in
+            let paint = GlassPaint(c: ctx, size: size, dark: dark, shine: engine.shine, glare: engine.glare), o = engine.outline
             let black = engine.look == .black
-            let side = min(1, max(0, engine.side.x)), edge = LeakGeometry.sidebar * side, bare = black || side < 1
-            if !black, edge > 6 { ctx.fill(CGRect(x: 0, y: 0, width: edge - 4, height: size.height)) }
+            let side = min(1, max(0, engine.side.x)), bare = black || side < 1, all = CGRect(origin: .zero, size: size)
             o.begin(size, edge: bare ? 8 : LeakGeometry.sidebar, empty: bare)
-            if side < 1 { eaves(o, size, side, black) }
+            if side < 1 {
+                splinters(paint, size, 1 - side)
+                if !black, side > 0.02 { o.rounded(CGRect(x: -60, y: -60, width: 60 + LeakGeometry.sidebar * side, height: size.height + 120), 4); o.join() }
+            }
             frame(o)
             for r in engine.ropes { r.shape(o); o.join() }
             if black, side > 0.7 { pool(o) }
-            let s = engine.state.geometry.screen
-            let dripping = engine.fill.x < 0.02 // a panel takes them in
-            if dripping { for (i, d) in engine.drips.enumerated() {
-                d.shape(o, x: s.minX + s.width * d.at, y: s.maxY + 10, sway: engine.sway(i))
-            } }
-            if !black, side >= 1 { bulges(o, size) }
-            fill(o.path())
-            if side < 1 { for (i, d) in engine.eaves.enumerated() { d.draw(x: size.width * d.at, y: LeakGeometry.top * (1 - side), sway: engine.sway(i), fill) } }
-            for r in engine.ropes { r.draw(fill) }
-            if dripping { for (i, d) in engine.drips.enumerated() { d.draw(x: s.minX + s.width * d.at, y: s.maxY + 10, sway: engine.sway(i), fill) } }
-            for d in engine.drops {
-                let long = 1 + min(0.7, abs(d.v) / 1600)
-                fill(Path(ellipseIn: CGRect(x: d.x - d.r, y: d.y - d.r * long, width: d.r * 2, height: d.r * 2 * long)))
+            let shape = o.path(), path = shape.cgPath
+            // The outline starts a little inside the sidebar; the rest of the sidebar is a plain rectangle beside it.
+            let seam: CGFloat = bare ? -20 : LeakGeometry.sidebar - 8
+            if !bare { ctx.saveGState(); ctx.clip(to: CGRect(x: 0, y: 0, width: seam, height: size.height)); paint.body(); ctx.restoreGState() }
+            ctx.saveGState()
+            ctx.clip(to: CGRect(x: seam, y: 0, width: size.width - seam, height: size.height))
+            if !shape.isEmpty { // clipping to an empty path would clip nothing
+                ctx.saveGState(); ctx.addPath(path); ctx.clip(); paint.body(); ctx.restoreGState()
+                paint.edge(path, all)
             }
+            ctx.restoreGState()
+            if !black, side >= 1 { lights(ctx, size) }
+            for c in engine.chips { paint.piece(c.shape, 2.2 * max(0, 1 - c.age / Chip.life)) }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    /// The window without machines: liquid along the top with drips on it. With the first machine it goes, and the sidebar comes.
-    private func eaves(_ o: LeakOutline, _ size: CGSize, _ side: CGFloat, _ black: Bool) {
-        if !black, side > 0.02 { o.rounded(CGRect(x: -60, y: -60, width: 60 + LeakGeometry.sidebar * side, height: size.height + 120), 4); o.join() }
-        let y = LeakGeometry.top * (1 - side)
-        guard y > 1 else { return }
-        o.rounded(CGRect(x: -60, y: -60, width: size.width + 120, height: 60 + y), 4); o.join()
-        for (i, d) in engine.eaves.enumerated() { d.shape(o, x: size.width * d.at, y: y, sway: engine.sway(i)) }
+    /// The window without machines: broken glass all round. An installer held over it draws the pieces in. With the first machine they go.
+    private func splinters(_ paint: GlassPaint, _ size: CGSize, _ k: CGFloat) {
+        let t = engine.scatter.x
+        for (i, s) in Shards.scattered.enumerated() {
+            let far = t + (1 - k) * 0.5
+            let p = CGPoint(x: size.width * (0.5 + (s.x - 0.5) * far), y: size.height * (0.5 + (s.y - 0.5) * far) + 5 * engine.drift(i))
+            paint.piece(Shards.piece(p, s.r * min(1, 0.3 + 0.7 * max(0, t)), s.angle + (1 - t) * (i % 2 == 0 ? 2 : -2) + 0.05 * engine.drift(i + 3), s.corners), 1.5 * k * min(1, max(0, t * 1.4)), soft: s.r > 30)
+        }
     }
 
-    /// The liquid runs round the screen both ways from where the rope lands, each arm behind a thick front.
+    /// The glass runs round the screen both ways from where the bridge lands.
     private func frame(_ o: LeakOutline) {
         let w = min(1, engine.wrapped), screen = engine.state.geometry.screen
         if let r = engine.filled {
@@ -996,7 +925,7 @@ struct LeakCanvas: View {
         guard w > 0.005, let end = engine.ropes.last(where: { $0.phase != .oozing })?.b ?? engine.ropes.last?.b else { return }
         if w >= 1 { o.rounded(screen.insetBy(dx: -12, dy: -12), 20); o.join(); return }
         let r = screen.insetBy(dx: -4, dy: -4), c: CGFloat = 14
-        // Clockwise from where the rope lands: the corners, and the length up to each.
+        // Clockwise from where it lands: the corners, and the length up to each.
         var way = [CGPoint(x: r.minX, y: end.y)]
         for (center, from) in [(CGPoint(x: r.minX + c, y: r.minY + c), CGFloat.pi), (CGPoint(x: r.maxX - c, y: r.minY + c), 1.5 * .pi),
                                (CGPoint(x: r.maxX - c, y: r.maxY - c), 0), (CGPoint(x: r.minX + c, y: r.maxY - c), 0.5 * .pi)] {
@@ -1010,46 +939,154 @@ struct LeakCanvas: View {
             let i = max(1, length.firstIndex { $0 >= d } ?? length.count - 1), t = (d - length[i - 1]) / max(0.001, length[i] - length[i - 1])
             return CGPoint(x: way[i - 1].x + (way[i].x - way[i - 1].x) * t, y: way[i - 1].y + (way[i].y - way[i - 1].y) * t)
         }
-        // Behind the fronts it is still thick in places, and levels out as they meet.
-        let lumps = min(1, (1 - w) * 4), front = 8 + 10 * min(1, w * 6) * min(1, (1 - w) * 5)
-        func thick(_ d: CGFloat) -> CGFloat {
-            let back = arm - d, wave = sin(d / 47) * sin(d / 19 + 1)
-            let head = back < 60 ? pow(1 - back / 60, 2) * (front - 8) : 0
-            return 8 + max(0, 3.5 * wave * lumps * min(1, d / 60)) + head
-        }
         let n = max(1, Int(arm / 11))
         for i in 0..<n {
             let d0 = arm * CGFloat(i) / CGFloat(n), d1 = arm * CGFloat(i + 1) / CGFloat(n)
-            o.line(at(d0), at(d1), thick(d0), thick(d1))
-            o.line(at(total - d0), at(total - d1), thick(d0), thick(d1))
+            o.line(at(d0), at(d1), 8, 8)
+            o.line(at(total - d0), at(total - d1), 8, 8)
         }
         o.join()
     }
 
-    /// In the black sidebar the selected machine lies in a pool of its own, fat and uneven where it starts, and the rope runs out of
-    /// it: one piece, wherever the list is scrolled. At the ends of the list it is squeezed flat.
+    /// Without a sidebar of glass the selected machine lies on a piece of its own, and the bridge runs out of it: one piece, wherever
+    /// the list is scrolled. At the ends of the list it is squeezed flat.
     private func pool(_ o: LeakOutline) {
         guard let (y, half) = engine.pool else { return }
-        let k = half / 23
-        func at(_ x: CGFloat, _ dy: CGFloat) -> CGPoint { CGPoint(x: x, y: y + dy * k) }
-        let line: [(CGPoint, CGFloat)] = [(at(30, 0.8), 25.4 * k), (at(50, 1.2), 23.4 * k), (at(78, 0.6), 21.6 * k), (at(108, -0.4), 21.8 * k), (at(140, 0), 22.8 * k), (at(175, 0), 22.6 * k)]
-        for i in 1..<line.count { o.line(line[i - 1].0, line[i].0, line[i - 1].1, line[i].1) }
-        if let rope = engine.ropes.last, abs(rope.a.y - y) < 1 { // not another row's, still snapping
+        o.rounded(CGRect(x: 10, y: y - half, width: LeakGeometry.sidebar - 20, height: half * 2), min(14, half))
+        if let rope = engine.ropes.last, abs(rope.a.y - y) < 1 { // not another row's, still going
             let (end, thin) = rope.neck
-            o.line(line[line.count - 1].0, end, line[line.count - 1].1, min(thin, 8 + 40 * k))
+            o.line(CGPoint(x: LeakGeometry.sidebar - 30, y: y), end, min(half, Rope.radius), min(thin, half))
         }
         o.join(4)
     }
 
-    /// The other running machines push out of the sidebar beside their names.
-    private func bulges(_ o: LeakOutline, _ size: CGSize) {
+    /// The other running machines light up the edge of the sidebar beside their names.
+    private func lights(_ c: CGContext, _ size: CGSize) {
         for (i, row) in engine.state.rows.enumerated() {
             let b = max(0, engine.bulges[row.id]?.x ?? 0), y = engine.rowY(i)
             guard b > 0.03, y > LeakGeometry.listTop + 8, y < size.height - LeakGeometry.listBottom - 12 else { continue }
-            let x = LeakGeometry.sidebar + (2 + 10 * engine.sway(i)) * b
-            o.line(CGPoint(x: LeakGeometry.sidebar - 12, y: y), CGPoint(x: x, y: y + 5), 10 * b, 11 * b)
-            o.join()
+            let h = 26 * min(1, b), r = CGRect(x: LeakGeometry.sidebar - 4, y: y - h / 2, width: 4, height: h)
+            c.saveGState()
+            c.setShadow(offset: .zero, blur: 9, color: LeakColor.hex(0xB79CFF).cgColor)
+            c.setFillColor(LeakColor.hex(0xD9CBFF).withAlphaComponent(min(1, b)).cgColor)
+            c.addPath(CGPath(roundedRect: r, cornerWidth: 2, cornerHeight: min(2, h / 2), transform: nil)); c.fillPath()
+            c.restoreGState()
         }
+    }
+}
+
+/// What happens in front of everything when a machine starts: the pane breaks and its pieces fly across the window, with a flash, a
+/// ring and the star bursting through; and the light that runs round the finished frame. Only there while it lasts.
+struct BurstLayer: View {
+    let engine: LeakEngine
+    @ObservedObject private var ticker: LeakEngine.Ticker
+    init(engine: LeakEngine) { self.engine = engine; ticker = engine.ticker }
+
+    private static let star: CGImage? = CumputeAccent.mark.cgImage(forProposedRect: nil, context: nil, hints: nil)
+
+    var body: some View {
+        if engine.burst < 1 || engine.pulse < 1 {
+            GlassSurface(frame: ticker.frame) { [engine] c, _ in
+                if engine.pulse < 1 { Self.race(c, engine) }
+                if engine.burst < 1 { Self.shatter(c, engine.state.geometry.screen, engine.burst) }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private static func color(_ v: UInt32, _ a: CGFloat) -> CGColor { LeakColor.hex(v).withAlphaComponent(min(1, max(0, a))).cgColor }
+
+    private static func glow(_ c: CGContext, _ at: CGPoint, _ r: CGFloat, _ v: UInt32, _ a: CGFloat) {
+        guard r > 0.5, a > 0.004, let g = CGGradient(colorsSpace: GlassPaint.space, colors: [color(0xFFFFFF, a), color(v, a * 0.55), color(v, 0)] as CFArray, locations: [0, 0.28, 1]) else { return }
+        c.drawRadialGradient(g, startCenter: at, startRadius: 0, endCenter: at, endRadius: r, options: [])
+    }
+
+    private static func shatter(_ c: CGContext, _ screen: CGRect, _ t: CGFloat) {
+        let top = screen.height * 0.345, box = CGRect(x: screen.minX, y: screen.minY + top, width: screen.width, height: screen.height - top)
+        let hit = CGPoint(x: screen.midX, y: box.minY + box.height * 0.42)
+        func part(_ a: CGFloat, _ b: CGFloat) -> CGFloat { min(1, max(0, (t - a) / (b - a))) }
+        // The flash and the ring.
+        let flash = t < 0.09 ? part(0.02, 0.09) : pow(1 - part(0.09, 0.42), 2)
+        glow(c, hit, screen.width * (0.25 + 0.5 * part(0.02, 0.4)), 0xC79BFF, 0.95 * flash)
+        for (n, v) in [UInt32(0x7FE3FF), 0xFF6FDB, 0xFFFFFF].enumerated() {
+            let p = part(0.07 + 0.02 * CGFloat(n), 0.62), out = 1 - pow(1 - p, 2.6), r = screen.width * 0.72 * out
+            guard p > 0, p < 1 else { continue }
+            c.setStrokeColor(color(v, 0.75 * pow(1 - p, 1.5))); c.setLineWidth(1.5 + 13 * (1 - out))
+            c.strokeEllipse(in: CGRect(x: hit.x - r, y: hit.y - r * 0.8, width: r * 2, height: r * 1.6))
+        }
+        // The star comes through where the pane was hit.
+        let grow = part(0.07, 0.50)
+        if let star, grow > 0, grow < 1 {
+            let big = 1 - pow(1 - grow, 3), side = screen.height * (0.12 + 1.0 * big)
+            c.saveGState()
+            c.setAlpha(grow < 0.35 ? 1 : pow(1 - (grow - 0.35) / 0.65, 1.4))
+            c.translateBy(x: hit.x, y: hit.y); c.rotate(by: -0.9 + 1.2 * big); c.scaleBy(x: 1, y: -1)
+            c.interpolationQuality = .medium
+            c.draw(star, in: CGRect(x: -side / 2, y: -side / 2, width: side, height: side))
+            c.restoreGState()
+        }
+        // The pieces, those nearest to the viewer last.
+        let edges: [UInt32] = [0xFFFFFF, 0xD9C6FF, 0xFF9BE6, 0x9BE8FF]
+        c.setLineJoin(.round)
+        for p in Shards.pane(box, tilt: LeakCover.Pane.tilt(screen.height), hit: hit, t) {
+            let path = p.path.cgPath
+            c.addPath(path); c.setFillColor(color(0x3A2F63, 0.46 * p.alpha)); c.fillPath()
+            c.addPath(path); c.setFillColor(color(edges[p.tint], (0.13 + 0.75 * p.glint) * p.alpha)); c.fillPath()
+            guard p.seen > 0 else { continue }
+            c.addPath(path); c.setLineWidth(1.4); c.setStrokeColor(color(edges[p.tint], 0.95 * p.alpha)); c.strokePath()
+        }
+        // Glitter.
+        let fly = part(0.08, 1)
+        if fly > 0, fly < 1 { for k in 0..<70 {
+            let a = Shards.noise(k + 900) * 2 * .pi, d = screen.width * (0.12 + 0.75 * Shards.noise(k + 1000)) * (1 - pow(1 - fly, 3))
+            let p = CGPoint(x: hit.x + cos(a) * d, y: hit.y + sin(a) * d * 0.8 + 190 * fly * fly), twinkle = 0.5 + 0.5 * sin(fly * 34 + CGFloat(k) * 1.7)
+            let r = (1.2 + 3.4 * Shards.noise(k + 1100)) * (1 - fly * 0.6), l = r * (1.4 + 2.2 * twinkle)
+            c.setFillColor(color(edges[k % 4], (1 - fly) * (0.35 + 0.65 * twinkle)))
+            c.addLines(between: [CGPoint(x: p.x - l, y: p.y), CGPoint(x: p.x - r * 0.25, y: p.y - r * 0.25), CGPoint(x: p.x, y: p.y - l), CGPoint(x: p.x + r * 0.25, y: p.y - r * 0.25),
+                                 CGPoint(x: p.x + l, y: p.y), CGPoint(x: p.x + r * 0.25, y: p.y + r * 0.25), CGPoint(x: p.x, y: p.y + l), CGPoint(x: p.x - r * 0.25, y: p.y + r * 0.25)])
+            c.fillPath()
+        } }
+    }
+
+    /// Two lights leave the selected machine, cross the bridge and run round the frame, one each way, until they meet.
+    private static func race(_ c: CGContext, _ engine: LeakEngine) {
+        guard let rope = engine.ropes.last, rope.phase == .held else { return }
+        let r = engine.state.geometry.screen.insetBy(dx: -6, dy: -6), y = min(max(rope.b.y, r.minY), r.maxY), t = engine.pulse, head = t * t * (3 - 2 * t)
+        let bridge = (0...8).map { rope.point(CGFloat($0) / 8) }
+        for up in [true, false] {
+            let (n, f) = up ? (r.minY, r.maxY) : (r.maxY, r.minY)
+            let way = bridge + [CGPoint(x: r.minX, y: y), CGPoint(x: r.minX, y: n), CGPoint(x: r.maxX, y: n), CGPoint(x: r.maxX, y: f), CGPoint(x: r.midX, y: f)]
+            var length = [CGFloat(0)]
+            for i in 1..<way.count { length.append(length[i - 1] + hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y)) }
+            func at(_ d: CGFloat) -> CGPoint {
+                let i = max(1, length.firstIndex { $0 >= d } ?? length.count - 1), k = (d - length[i - 1]) / max(0.001, length[i] - length[i - 1])
+                return CGPoint(x: way[i - 1].x + (way[i].x - way[i - 1].x) * k, y: way[i - 1].y + (way[i].y - way[i - 1].y) * k)
+            }
+            let front = length[length.count - 1] * head, fade = t < 0.85 ? 1 : (1 - t) / 0.15
+            for i in stride(from: 34, through: 0, by: -1) where front - CGFloat(i) * 9 > 0 {
+                let k = 1 - CGFloat(i) / 35, p = at(front - CGFloat(i) * 9), w = 1.5 + 4.5 * k
+                c.setFillColor(color(i < 2 ? 0xFFFFFF : i < 20 ? (up ? 0xFF5CD6 : 0x35C4F5) : 0xA27BFF, 0.6 * k * k * fade))
+                c.fillEllipse(in: CGRect(x: p.x - w, y: p.y - w, width: w * 2, height: w * 2))
+            }
+            glow(c, at(front), 34, up ? 0xFF6FDB : 0x6FDCFF, 0.95 * fade)
+        }
+    }
+}
+
+/// The chrome star: it turns when a machine starts, or under the pointer, and lands with the splinters in an empty window.
+struct StarMark: View {
+    let engine: LeakEngine
+    @ObservedObject private var ticker: LeakEngine.Ticker
+    let image: NSImage
+    var lands = false
+    init(engine: LeakEngine, image: NSImage, lands: Bool = false) { self.engine = engine; ticker = engine.ticker; self.image = image; self.lands = lands }
+    var body: some View {
+        let k = lands ? max(0, engine.scatter.x) : 1, hop = min(1, abs(engine.spin.v) / 700)
+        Image(nsImage: image).resizable().scaledToFit()
+            .rotationEffect(.degrees(Double(engine.spin.x) + (lands ? Double(1 - k) * -160 : 0)))
+            .scaleEffect((lands ? 0.2 + 0.8 * k : 1) * (1 + 0.22 * hop))
+            .onHover { if $0 { engine.nudge() } }
     }
 }
 
@@ -1101,70 +1138,158 @@ struct LeakClock: NSViewRepresentable {
     static func dismantleNSView(_ v: Probe, coordinator: ()) { v.engine?.detach(v) }
 }
 
-/// The liquid over a stopped machine's picture, with the machine's name standing in it.
+/// A picture as it looks through ribbed glass: soft, cut into slanted ribs that each bend it, with the colours pulled apart at their
+/// edges and light on one side. Made once for each picture.
+enum Frost {
+    private static let cache = NSCache<NSImage, NSImage>(), context = CIContext()
+    static let lean: CGFloat = 0.42 // how far the ribs lean, like the band of light on the glass
+
+    static func of(_ image: NSImage) -> NSImage? {
+        if let done = cache.object(forKey: image) { return done }
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil), cg.width > 0 else { return nil }
+        let w = 1280, k = CGFloat(w) / CGFloat(cg.width), h = max(1, Int(CGFloat(cg.height) * k)), full = CGRect(x: 0, y: 0, width: w, height: h)
+        let small = CIImage(cgImage: cg).transformed(by: CGAffineTransform(scaleX: k, y: k))
+        let soft = small.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 9]).applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.5]).cropped(to: full)
+        let space = CGColorSpaceCreateDeviceRGB(), info = CGImageAlphaInfo.noneSkipLast.rawValue
+        guard let flat = context.createCGImage(soft, from: full),
+              let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: info),
+              let d = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: info) else { return nil }
+        c.draw(flat, in: full)
+        guard let from = c.data?.assumingMemoryBound(to: UInt8.self), let to = d.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        // Across a rib: where it looks (a wide piece of the picture, squeezed), and its light. The same for each rib.
+        let rib = 46, bend = (0..<rib).map { i -> (at: [Int], light: Float, add: Float) in
+            let u = (Float(i) + 0.5) / Float(rib) * 2 - 1, out = u * abs(u) * 74 + u * 20
+            return ([Int(out * 1.16), Int(out), Int(out * 0.84)], 0.60 + 0.34 * (1 - u * u) - 0.14 * max(0, u), 62 * pow(max(0, 1 - abs(u + 0.80) * 5), 2) + 9 * max(0, -u))
+        }
+        for y in 0..<h {
+            let slide = Int(CGFloat(y) * lean), row = y * w * 4
+            for x in 0..<w {
+                let b = bend[(x + slide) % rib]
+                for n in 0..<3 {
+                    let sx = min(w - 1, max(0, x + b.at[n]))
+                    to[row + x * 4 + n] = UInt8(min(255, Float(from[row + sx * 4 + n]) * b.light + b.add))
+                }
+                to[row + x * 4 + 3] = 255
+            }
+        }
+        guard let out = d.makeImage() else { return nil }
+        let made = NSImage(cgImage: out, size: image.size)
+        cache.setObject(made, forKey: image)
+        return made
+    }
+}
+
+/// What a machine shows before it has a picture of its own: the star in coloured light.
+enum StarArt {
+    static let picture: NSImage = {
+        let w: CGFloat = 1600, h: CGFloat = 1000, space = CGColorSpaceCreateDeviceRGB()
+        guard let c = CGContext(data: nil, width: Int(w), height: Int(h), bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return NSImage() }
+        func color(_ v: UInt32, _ a: CGFloat) -> CGColor { LeakColor.hex(v).withAlphaComponent(a).cgColor }
+        func glow(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ v: UInt32, _ a: CGFloat) {
+            guard let g = CGGradient(colorsSpace: space, colors: [color(v, a), color(v, a * 0.45), color(v, 0)] as CFArray, locations: [0, 0.42, 1]) else { return }
+            c.drawRadialGradient(g, startCenter: CGPoint(x: x * w, y: y * h), startRadius: 0, endCenter: CGPoint(x: x * w, y: y * h), endRadius: r * w, options: [])
+        }
+        c.setFillColor(color(0x1A0F3D, 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        glow(0.08, 0.95, 0.55, 0x3B5BFF, 0.85); glow(0.98, 0.05, 0.60, 0xFF2FB4, 0.85); glow(0.10, 0.02, 0.45, 0x12B5D8, 0.65); glow(0.95, 0.98, 0.42, 0x8A4BFF, 0.9)
+        let at = CGPoint(x: 0.665 * w, y: 0.60 * h)
+        glow(0.665, 0.60, 0.46, 0xE9A6FF, 0.85)
+        // Light thrown out from behind the star.
+        for k in 0..<26 {
+            let a = (CGFloat(k) + Shards.noise(k + 40)) / 26 * 2 * .pi, wide = 0.012 + 0.03 * Shards.noise(k + 70), far = w
+            c.saveGState()
+            c.move(to: at); c.addLine(to: CGPoint(x: at.x + cos(a - wide) * far, y: at.y + sin(a - wide) * far)); c.addLine(to: CGPoint(x: at.x + cos(a + wide) * far, y: at.y + sin(a + wide) * far)); c.closePath(); c.clip()
+            if let g = CGGradient(colorsSpace: space, colors: [color(0xFFFFFF, 0.42), color([0xFF9BE6, 0x9BE8FF, 0xD9C6FF][k % 3], 0)] as CFArray, locations: [0, 1]) { c.drawRadialGradient(g, startCenter: at, startRadius: 0, endCenter: at, endRadius: w * (0.35 + 0.25 * Shards.noise(k + 90)), options: []) }
+            c.restoreGState()
+        }
+        if let star = CumputeAccent.mark.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            c.interpolationQuality = .high
+            c.saveGState(); c.translateBy(x: at.x, y: at.y); c.rotate(by: 0.12)
+            c.setShadow(offset: CGSize(width: 0, height: -18), blur: 60, color: color(0x1A0638, 0.7))
+            c.draw(star, in: CGRect(x: -430, y: -430, width: 860, height: 860)); c.restoreGState()
+        }
+        for k in 0..<46 {
+            let x = Shards.noise(k + 200) * w, y = Shards.noise(k + 300) * h, r = 3 + 13 * pow(Shards.noise(k + 400), 3), q = r * 0.16
+            c.setFillColor(color(0xFFFFFF, 0.35 + 0.6 * Shards.noise(k + 500)))
+            c.addLines(between: [CGPoint(x: x - r, y: y), CGPoint(x: x - q, y: y - q), CGPoint(x: x, y: y - r), CGPoint(x: x + q, y: y - q), CGPoint(x: x + r, y: y), CGPoint(x: x + q, y: y + q), CGPoint(x: x, y: y + r), CGPoint(x: x - q, y: y + q)]); c.fillPath()
+        }
+        return c.makeImage().map { NSImage(cgImage: $0, size: NSSize(width: w, height: h)) } ?? NSImage()
+    }()
+}
+
+/// The pane of frosted glass over a stopped machine's picture, with the machine's name on it. It breaks when the machine starts.
 struct LeakCover: View {
     let engine: LeakEngine
     @ObservedObject private var ticker: LeakEngine.Ticker
     let name: String
     let detail: String
-    init(engine: LeakEngine, name: String, detail: String) { self.engine = engine; ticker = engine.ticker; self.name = name; self.detail = detail }
+    let picture: NSImage? // nil: something that moves is behind it
+    init(engine: LeakEngine, name: String, detail: String, picture: NSImage?) { self.engine = engine; ticker = engine.ticker; self.name = name; self.detail = detail; self.picture = picture }
+
+    /// The pane's outline: its upper edge is cut at a slant.
+    fileprivate struct Pane: Shape {
+        let top: CGFloat
+        fileprivate static func tilt(_ h: CGFloat) -> CGFloat { h * 0.035 }
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            p.addLines([CGPoint(x: -3, y: top + Self.tilt(r.height)), CGPoint(x: r.width + 3, y: top - Self.tilt(r.height)), CGPoint(x: r.width + 3, y: r.height + 3), CGPoint(x: -3, y: r.height + 3)])
+            p.closeSubpath()
+            return p
+        }
+    }
+
+    /// The cut edge along the top of the pane: as thick as the glass, with the light split in it.
+    private static func lip(_ c: CGContext, _ size: CGSize, _ top: CGFloat, _ glare: CGFloat) {
+        let tilt = Pane.tilt(size.height), a = CGPoint(x: -3, y: top + tilt), b = CGPoint(x: size.width + 3, y: top - tilt), thick = max(7, size.height * 0.022)
+        func color(_ v: UInt32, _ a: CGFloat) -> CGColor { LeakColor.hex(v).withAlphaComponent(min(1, a)).cgColor }
+        func band(_ from: CGFloat, _ to: CGFloat, _ colors: [CGColor], across: Bool) {
+            guard let g = CGGradient(colorsSpace: GlassPaint.space, colors: colors as CFArray, locations: nil) else { return }
+            c.saveGState()
+            c.addLines(between: [CGPoint(x: a.x, y: a.y + from), CGPoint(x: b.x, y: b.y + from), CGPoint(x: b.x, y: b.y + to), CGPoint(x: a.x, y: a.y + to)]); c.closePath(); c.clip()
+            let n = CGVector(dx: a.y - b.y, dy: b.x - a.x), len = hypot(n.dx, n.dy) // straight down through the pane
+            if across { c.drawLinearGradient(g, start: a, end: b, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]) }
+            else { c.drawLinearGradient(g, start: CGPoint(x: a.x, y: a.y + from), end: CGPoint(x: a.x + n.dx / len * (to - from), y: a.y + from + n.dy / len * (to - from)), options: []) }
+            c.restoreGState()
+        }
+        let k = min(1.5, 0.75 + 0.25 * glare)
+        band(-26, 0, [color(0xC9A6FF, 0), color(0xE7C8FF, 0.38 * k)], across: false) // its glow on what is behind
+        band(thick, thick + 70, [color(0xFFFFFF, 0.26 * k), color(0xC9A6FF, 0)], across: false)
+        band(0, thick, [color(0xFFFFFF, 0.95), color(0xFF7ADF, 0.85), color(0xFFC46B, 0.75), color(0xFFFFFF, 0.95), color(0x7FE3FF, 0.85), color(0x8F7BFF, 0.85), color(0xFF7ADF, 0.8), color(0xFFFFFF, 0.95)], across: true)
+        band(0, thick, [color(0xFFFFFF, 0.55), color(0xFFFFFF, 0), color(0x1A0638, 0.35)], across: false)
+        band(-1, 0.75, [color(0xFFFFFF, 1), color(0xFFFFFF, 1)], across: true)
+        band(thick - 0.5, thick + 0.75, [color(0xFFFFFF, 0.8), color(0xFFFFFF, 0.35), color(0xFFFFFF, 0.8)], across: true)
+    }
 
     var body: some View {
         GeometryReader { geo in
-            let level = geo.size.height * (1.045 - 0.70 * engine.coverLevel), k = min(1, geo.size.width / 760), small = engine.small
+            let top = geo.size.height * (1.045 - 0.70 * engine.cover), k = min(1, geo.size.width / 760), small = engine.small, pane = Pane(top: top)
             ZStack(alignment: .topLeading) {
-                LiquidSurface(frame: ticker.frame) { [engine] ctx, size in
-                    let line = engine.surface(size)
-                    let p = CGMutablePath()
-                    p.move(to: CGPoint(x: -2, y: size.height + 30))
-                    p.addLine(to: CGPoint(x: -2, y: line[0].y))
-                    for i in 1..<line.count { // through the middles, so tongues come out round
-                        p.addQuadCurve(to: CGPoint(x: (line[i - 1].x + line[i].x) / 2, y: (line[i - 1].y + line[i].y) / 2), control: line[i - 1])
+                Group {
+                    if let soft = picture.flatMap(Frost.of) { Image(nsImage: soft).resizable().interpolation(.high).scaledToFill().frame(width: geo.size.width, height: geo.size.height) }
+                    if picture == nil { Color(nsColor: LeakColor.hex(0x120E1E)).opacity(0.74) } else { // darker where the words are
+                        LinearGradient(colors: [Color(nsColor: LeakColor.hex(0x120E1E)).opacity(0.62), Color(nsColor: LeakColor.hex(0x120E1E)).opacity(0.10)], startPoint: UnitPoint(x: 0.05, y: 0.75), endPoint: UnitPoint(x: 0.95, y: 0.45))
                     }
-                    p.addLine(to: CGPoint(x: size.width + 2, y: line[line.count - 1].y))
-                    p.addLine(to: CGPoint(x: size.width + 2, y: size.height + 30))
-                    p.closeSubpath()
-                    LiquidSurface.fill(p, ctx)
-                    for r in engine.runs {
-                        var t = Path()
-                        trail(r, size, &t)
-                        LiquidSurface.fill(t.cgPath, ctx)
-                    }
+                }
+                .clipShape(pane)
+                GlassSurface(frame: ticker.frame) { [engine] ctx, size in
+                    let paint = GlassPaint(c: ctx, size: size, dark: true, shine: engine.shine, glare: engine.glare)
+                    if engine.cover > 0.002 { paint.piece(pane.path(in: CGRect(origin: .zero, size: size)), 1, soft: true); Self.lip(ctx, size, top, engine.glare) }
                 }
                 VStack(alignment: .leading, spacing: (small ? 4 : 10) * k) {
                     Text(name).font(.system(size: (small ? 60 : 96) * k, weight: .bold)).tracking((small ? -2.4 : -4.2) * k).lineLimit(1).minimumScaleFactor(0.35)
                     Text(detail).font(.system(size: max(13, 18 * k))).lineLimit(small ? 1 : 2).padding(.leading, small ? 2 : 4).monospacedDigit()
                 }
-                .foregroundStyle(LeakColor.ink)
+                .foregroundStyle(LeakColor.white)
+                .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
                 .frame(width: max(0, geo.size.width - 68 * k), alignment: .leading)
-                .offset(x: 34 * k, y: level + (small ? 24 : 44) * k)
+                .offset(x: 34 * k, y: top + (small ? 30 : 48) * k)
             }
         }
         .allowsHitTesting(false)
     }
-
-    private func trail(_ r: Run, _ size: CGSize, _ p: inout Path) {
-        let head = r.head * size.height, tail = min(r.tail * size.height, head - r.r * 0.5), n = 24
-        func x(_ y: CGFloat) -> CGFloat { r.x * size.width + 3.2 * sin(y / 31 + r.x * 40) + 1.6 * sin(y / 13 + r.x * 9) } // it never runs quite straight
-        var left: [CGPoint] = [], right: [CGPoint] = []
-        for i in 0...n {
-            let t = CGFloat(i) / CGFloat(n), y = tail + (head - tail) * t
-            let near = max(0, 1 - (head - y) / (r.r * 3.2)) // 1 at the head
-            let w = 0.9 + r.r * 0.14 + r.r * 0.72 * near * near * (3 - 2 * near)
-            left.append(CGPoint(x: x(y) - w, y: y)); right.append(CGPoint(x: x(y) + w, y: y))
-        }
-        p.addLines(right + left.reversed()) // the same way round as the ellipses, or they would cut holes in it
-        p.closeSubpath()
-        p.addEllipse(in: CGRect(x: x(head) - r.r, y: head - r.r * 1.05, width: r.r * 2, height: r.r * 2.3))
-        for (at, k) in [(CGFloat(0), CGFloat(0.34)), (0.31, 0.26), (0.58, 0.3)] where head - tail > r.r * 5 { // beads left along the way
-            let y = tail + (head - tail) * at, b = r.r * k + 0.8
-            p.addEllipse(in: CGRect(x: x(y) - b, y: y - b, width: b * 2, height: b * 2.5))
-        }
-    }
 }
 
 /// A stopped machine in the all-black window: its picture, dark, with the name over it. While its system is installed the dark part
-/// grows from below like the liquid does.
+/// grows from below like the glass does.
 struct BlackCover: View {
     let name: String
     let detail: String
@@ -1179,7 +1304,7 @@ struct BlackCover: View {
                     Text(name).font(.system(size: (top == nil ? 96 : 60) * k, weight: .bold)).tracking((top == nil ? -4.2 : -2.4) * k).lineLimit(1).minimumScaleFactor(0.35)
                     Text(detail).font(.system(size: max(13, 18 * k))).lineLimit(2).padding(.leading, 4)
                 }
-                .foregroundStyle(LeakColor.liquid)
+                .foregroundStyle(LeakColor.white)
                 .frame(width: max(0, geo.size.width - 68 * k), alignment: .leading)
                 .offset(x: 34 * k, y: top.map { $0 + 24 * k } ?? geo.size.height * 0.345 + 44 * k)
             }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build Cumpute's own x86_64 OVMF (UEFI firmware) from an edk2 release, with tools/fw/ovmf.patch applied.
+# Build Essplode's own x86_64 OVMF (UEFI firmware) from an edk2 release, with tools/fw/ovmf.patch applied.
 #
 #   sh tools/fw/build-ovmf.sh [WORKDIR]      # writes build/ovmf-x86_64-code.fd
 #
@@ -12,7 +12,7 @@
 #     Windows 7 keeps its own page-0 mapping (it needs it to start other cores). It also offers 800x600 beside
 #     1024x768: without it Windows Vista runs on a black screen.
 # The restored files are edk2's own code (BSD-2-Clause-Patent) and keep their headers. The build also puts the
-# Cumpute boot logo (tools/fw/logo.bmp) into the firmware. ovmf.patch also moves CpuDxe's 16 KiB MtrrLib scratch
+# Essplode boot logo (tools/fw/logo.bmp) into the firmware. ovmf.patch also moves CpuDxe's 16 KiB MtrrLib scratch
 # buffer off the stack: Windows 7's winload.efi calls the firmware on a small stack, which it would overrun.
 #
 # Needs: git, python3, make, nasm and iasl (Homebrew: nasm, acpica), LLVM clang (Homebrew: llvm) and ld.lld (lld).
@@ -43,7 +43,7 @@ git checkout -q -f "$TAG" # a fresh tree each time: the patch applies to clean s
 git clean -q -fd -- MdeModulePkg OvmfPkg UefiCpuPkg
 git checkout -q -- MdeModulePkg/Logo/Logo.bmp
 git apply --whitespace=nowarn "$here/tools/fw/ovmf.patch"
-(cd "$here" && python3 -B -c "from tools.fw import logo; import sys; sys.stdout.buffer.write(logo.artwork(open('tools/fw/logo.bmp','rb').read())[0])") > MdeModulePkg/Logo/Logo.bmp # bottom-up BMP for edk2's decoder; the Cumpute boot logo, built in (tools/fw/logo.py patches only stock builds)
+(cd "$here" && python3 -B -c "from tools.fw import logo; import sys; sys.stdout.buffer.write(logo.artwork(open('tools/fw/logo.bmp','rb').read())[0])") > MdeModulePkg/Logo/Logo.bmp # bottom-up BMP for edk2's decoder; the Essplode boot logo, built in (tools/fw/logo.py patches only stock builds)
 export PYTHON_COMMAND=python3 # macOS has no `python`
 make -C BaseTools/Source/C >/dev/null # serially, every time (a no-op once built): VfrCompile's generated sources race under -j
 export PATH="$llvm:$PATH" CLANG_BIN="$llvm/"

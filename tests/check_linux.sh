@@ -1,6 +1,6 @@
 #!/bin/sh
 # tools/linux/make-disk.sh: blank sparse disk, writable vars (a copy of the firmware template when
-# there is one, else a blank 540672-byte store) and a Cumpute machine.json for an installer ISO;
+# there is one, else a blank 540672-byte store) and an Essplode machine.json for an installer ISO;
 # refuses bad input and overwriting. Fake ISO and firmware, inside the temp folder only.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)

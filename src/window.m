@@ -212,7 +212,7 @@ static u64 frame_last, frame_link_hz;
 static int frame_drawn;
 static ScreenState scr;
 static int cw, ch, buttons, down[128];
-static int moving; // the window is on its way out of Cumpute's picture or back: nothing is drawn or resized
+static int moving; // the window is on its way out of Essplode's picture or back: nothing is drawn or resized
 static int inside; // SF_INSIDE=1: the window waits, for `show`, a click on the Dock icon or a switch to this app
 static u64 inside_since;
 static int shown_w, shown_h; // the last picture drawn, for the layer's scaling
@@ -785,11 +785,11 @@ static void cursor_from_guest(int w, int h, int hx, int hy, const u8 *bgra) { //
         dispatch_async(dispatch_get_main_queue(), ^{ cursor_drain(); });
 }
 static void title(void) {
-    static NSString *name; // the machine's name from Cumpute (SF_NAME), else Cumpute
+    static NSString *name; // the machine's name from Essplode (SF_NAME), else Essplode
     if (!name) {
         const char *n = getenv("SF_NAME");
         name = n && *n ? [NSString stringWithUTF8String:n] : nil;
-        if (!name) name = @"Cumpute";
+        if (!name) name = @"Essplode";
     }
     win.title = captured ? [NSString stringWithFormat:@"%@ (%s releases the mouse)", name, release_label] : name;
 }
@@ -1648,7 +1648,7 @@ static void cancel_resize_timer(void) { [resize_timer invalidate]; resize_timer 
     update_guest_cursor();
 }
 static NSSize restore_size; // the size SF_WINSTATE asked for, put back once our driver follows the window
-static void save_winstate(void) { // SF_WINSTATE (Cumpute: the machine folder's window.txt): "W H F", the windowed content size and full screen
+static void save_winstate(void) { // SF_WINSTATE (Essplode: the machine folder's window.txt): "W H F", the windowed content size and full screen
     const char *path = getenv("SF_WINSTATE");
     if (!path || !*path || !win || moving)
         return;
@@ -1962,7 +1962,7 @@ static void save_winstate(void) { // SF_WINSTATE (Cumpute: the machine folder's 
 }
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     if (item.action == @selector(suspend:)) {
-        const char *sf = getenv("SF_SUSPEND"); // Cumpute: empty for a machine that cannot; without it the file is named after the disk
+        const char *sf = getenv("SF_SUSPEND"); // Essplode: empty for a machine that cannot; without it the file is named after the disk
         return !sf || *sf;
     }
     if (item.action == @selector(muteSound:)) {
@@ -1992,7 +1992,7 @@ static void suspend_soon(void) { dispatch_async(dispatch_get_global_queue(QOS_CL
     if ([q runModal] == NSAlertFirstButtonReturn)
         pc_reset(), hv_kick(); // the machine's loop sees pc_resets and starts over
 }
-static int vgpu_env(void) { // Linux machines get the virtio-gpu display (Cumpute sets VGPU=1)
+static int vgpu_env(void) { // Linux machines get the virtio-gpu display (Essplode sets VGPU=1)
     const char *v = getenv("VGPU");
     return v && !strcmp(v, "1");
 }
@@ -2049,9 +2049,9 @@ static int vgpu_env(void) { // Linux machines get the virtio-gpu display (Cumput
 }
 @end
 
-// SF_PICTURE names a file in which Cumpute keeps where on the screen it shows this machine's picture: "X Y W H PID", from the
+// SF_PICTURE names a file in which Essplode keeps where on the screen it shows this machine's picture: "X Y W H PID", from the
 // bottom left like NSWindow's frames. The window grows out of it and goes back into it. Only when that place really shows
-// Cumpute: a window that comes out of another app's looks lost.
+// Essplode: a window that comes out of another app's looks lost.
 static int picture_pid; // whose window it is
 static int picture_spot(NSRect *r) { // 1: in view, -1: there, but under another app's window, 0: no
     const char *path = getenv("SF_PICTURE");
@@ -2114,7 +2114,7 @@ static void open_window(View *v, int background, int fs) {
             [v sizeToWindow];
         });
 }
-// The window stays inside: Cumpute shows the screen in its picture and has a button for the window. Nothing opens by itself.
+// The window stays inside: Essplode shows the screen in its picture and has a button for the window. Nothing opens by itself.
 static Live *live;
 static NSTimer *live_timer;
 static int inside_bg, inside_fs;
@@ -2130,7 +2130,7 @@ static void live_tick(void) {
     pthread_mutex_unlock(&display_mu);
 }
 static void stay_inside(int background, int fs) {
-    if (!(live = live_open())) { // Cumpute could not show it
+    if (!(live = live_open())) { // Essplode could not show it
         open_window(view, background, fs);
         return;
     }
@@ -2156,7 +2156,7 @@ void window_show(void) {
         }
     });
 }
-void window_away(void) { // the machine is off or suspended: back into Cumpute's picture before the process ends
+void window_away(void) { // the machine is off or suspended: back into Essplode's picture before the process ends
     dispatch_semaphore_t gone = dispatch_semaphore_create(0);
     void (^away)(void) = ^{
         NSRect to;
@@ -2167,7 +2167,7 @@ void window_away(void) { // the machine is off or suspended: back into Cumpute's
             return;
         }
         cancel_resize_timer();
-        if (spot < 0) { // the user leaves this window for Cumpute's: bring that one up, under this one
+        if (spot < 0) { // the user leaves this window for Essplode's: bring that one up, under this one
             NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:picture_pid];
             if (app) {
                 win.level = NSFloatingWindowLevel;
@@ -2197,7 +2197,7 @@ void window_capture(int on) { // as a click in the window does (control command 
             on ? capture_click() : capture(NO);
     });
 }
-// The Dock names every machine Cumpute, after the bundle: the machine's own name goes on its icon.
+// The Dock names every machine Essplode, after the bundle: the machine's own name goes on its icon.
 @interface NamedIcon : NSView {
 @public
     NSString *name;
@@ -2349,7 +2349,7 @@ void window_run(int gpu, int retina_on) {
         live_close(NULL); // of a killed process that had this number
         if (in && !strcmp(in, "1"))
             stay_inside(background, fs);
-        else if (picture_spot(&from) > 0) { // Cumpute's window is in view: the machine starts behind it while it shows that
+        else if (picture_spot(&from) > 0) { // Essplode's window is in view: the machine starts behind it while it shows that
             moving = 1;
             [NSTimer scheduledTimerWithTimeInterval:1 repeats:NO block:^(NSTimer *t) { open_window(v, background, fs); }];
         } else

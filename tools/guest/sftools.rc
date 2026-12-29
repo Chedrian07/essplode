@@ -11,12 +11,12 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Cumlimited LLC"
-      VALUE "FileDescription", "Cumpute Guest Tools"
+      VALUE "FileDescription", "Essplode Guest Tools"
       VALUE "FileVersion", "1.0.0.0"
       VALUE "InternalName", "sftools"
       VALUE "LegalCopyright", "© 2026 Cumlimited LLC"
       VALUE "OriginalFilename", "sftools.exe"
-      VALUE "ProductName", "Cumpute Guest Tools"
+      VALUE "ProductName", "Essplode Guest Tools"
       VALUE "ProductVersion", "1.0.0.0"
       VALUE "Comments", "Clipboard, drag and drop, shared folders, pointer and screen size between Windows and the Mac"
     END

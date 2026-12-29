@@ -5,9 +5,9 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Cumpute</string>
+    <string>Essplode</string>
     <key>CFBundleExecutable</key>
-    <string>Cumpute</string>
+    <string>Essplode</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIconName</key>
@@ -17,17 +17,17 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Cumpute</string>
+    <string>Essplode</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0 Public Beta</string>
+    <string>1.0 Public Beta 2</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>NSHumanReadableCopyright</key>
     <string>© 2026 Cumlimited LLC</string>
     <key>SUFeedURL</key>
-    <string>https://cum.limited/cumpute/appcast.xml</string>
+    <string>https://essplode.app/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>G10kz8LQmgVhlgiE829RLP9Jyl8K1leeNZzXCprIAmk=</string>
     <key>SUEnableAutomaticChecks</key>

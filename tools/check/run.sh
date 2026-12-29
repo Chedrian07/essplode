@@ -15,7 +15,7 @@ cd "$SF" || exit 1
 case $N in ''|*/*|.*) echo "usage: run.sh NAME BINARY (NAME without /)"; exit 1;; esac
 [ -n "$B" ] || { echo "usage: run.sh NAME BINARY"; exit 1; }
 case $IMG in */win/$N.img|win/$N.img) echo "IMG is the copy itself"; exit 1;; esac
-ps -axo args= | awk '{print $1}' | grep -qE '^(win|win11)/superfast$|Cumpute\.app/Contents/MacOS/superfast$'
+ps -axo args= | grep -qE '^(win|win11)/superfast |^/([^ ]| [^-])*\.app/Contents/MacOS/superfast '
 case $? in
     0) echo "A Windows machine is running: not starting a test VM" >&2; exit 1;;
     1) ;;

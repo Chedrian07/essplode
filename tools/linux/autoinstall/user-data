@@ -1,6 +1,6 @@
 #cloud-config
-# Unattended Ubuntu Desktop install template for Superfast / Cumpute (CIDATA volume; see README.md here).
-# Cumpute fills in the user, real name, host name, time zone and password hash (the @NAME@ fields below) when building
+# Unattended Ubuntu Desktop install template for Superfast / Essplode (CIDATA volume; see README.md here).
+# Essplode fills in the user, real name, host name, time zone and password hash (the @NAME@ fields below) when building
 # cidata.iso. Without a chosen password the hash is random and unknowable: the desktop still signs in by itself.
 autoinstall:
   version: 1

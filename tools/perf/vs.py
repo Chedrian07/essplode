@@ -133,12 +133,12 @@ def main():
                     g = [(t2 - t1, int(m2.split()[2]) / 1000) for (t1, m1), (t2, m2) in zip(marks, marks[1:]) if m1[:4] == m2[:4] == 'work']
                     print(f'{emu} clock: {sum(b for _, b in g):.1f} s in Windows, {sum(a for a, _ in g):.1f} s on the Mac with the marks', flush=True)
                 json.dump({'most': most, 'times': d}, open(f'{SF}/build/vs/result.json', 'w'), indent=1)
-    out = ['| | ' + ' | '.join('Cumpute' if e == 'superfast' else 'QEMU' for e in emus) + (' | times faster |' if len(emus) == 2 else ' |'), '| --- |' + ' ---: |' * (len(emus) + (len(emus) == 2))]
+    out = ['| | ' + ' | '.join('Essplode' if e == 'superfast' else 'QEMU' for e in emus) + (' | times faster |' if len(emus) == 2 else ' |'), '| --- |' + ' ---: |' * (len(emus) + (len(emus) == 2))]
     for k, v in d.items():
         c = [f'{st.median(v[e]):.2f} s ({min(v[e]):.2f}-{max(v[e]):.2f}, {len(v[e])}x)' if e in v else 'not finished' for e in emus]
         if len(emus) == 2: c.append(f'{st.median(v[emus[1]]) / st.median(v[emus[0]]):.1f}' if all(e in v for e in emus) else '-')
         out.append(f'| {k} | ' + ' | '.join(c) + ' |')
-    out += ['', f"{sp.getoutput('sysctl -n machdep.cpu.brand_string')}, macOS {sp.getoutput('sw_vers -productVersion')}, Cumpute {sp.getoutput(f'git -C {repo} describe --always --dirty')}, "
+    out += ['', f"{sp.getoutput('sysctl -n machdep.cpu.brand_string')}, macOS {sp.getoutput('sw_vers -productVersion')}, Essplode {sp.getoutput(f'git -C {repo} describe --always --dirty')}, "
             f"{sp.getoutput('qemu-system-x86_64 --version').splitlines()[0]} (TCG, one thread a core, -cpu {QCPU}), {time.strftime('%Y-%m-%d')}. {P} cores and 8 GB in both. "
             f"Median (lowest-highest, rounds). Other work on the Mac: at most {most:.1f} cores."]
     open(repo + '/build/vs.md', 'w').write('\n'.join(out) + '\n'); print('\n'.join(out))

@@ -1,0 +1,6 @@
+- Cumpute is now called Essplode. It is the same app from the same people. Your machines and settings stay as they are, and updates keep coming the same way.
+- A new look: glass, a chrome star, and a pane that breaks when you start a machine. View → Glass Motion turns the movement down or off.
+- Machines can be dragged to another place in the list.
+- Windows 7: the desktop fills the window at every size. Choose Install Guest Tools once more to get this.
+- Windows Vista: the microphone records at its full level.
+- 3D programs that run for hours no longer use more and more memory, and programs that read back depth get the right values.

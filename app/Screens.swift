@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// The window without any machines. The liquid hangs from the top (LeakEngine.eaves), and an installer can be dropped anywhere.
+/// The window without any machines. Splinters of glass lie round it (Shards.scattered), and an installer can be dropped anywhere.
 struct WelcomeView: View {
     let engine: LeakEngine
     let size: CGSize
@@ -14,7 +14,7 @@ struct WelcomeView: View {
     var body: some View {
         let picture = min(236, size.height * 0.33)
         VStack(spacing: 0) {
-            Image(nsImage: CumputeAccent.mark).resizable().scaledToFit().frame(height: picture).accessibilityHidden(true)
+            StarMark(engine: engine, image: CumputeAccent.mark, lands: true).frame(height: picture).accessibilityHidden(true)
             Text("Nothing in here yet").font(.system(size: 56, weight: .bold)).tracking(-2.4).lineLimit(1).minimumScaleFactor(0.5)
                 .foregroundStyle(LeakColor.text)
                 .accessibilityAddTraits(.isHeader)
@@ -58,6 +58,7 @@ struct MoreAnchor: PreferenceKey {
 /// The menu of the More button, in the window's own colours. Like any menu it takes the arrow keys, Return and Escape.
 struct MoreMenu: View {
     let groups: [[MoreItem]]
+    @Environment(\.colorScheme) private var scheme
     let look: DarkLook
     let close: () -> Void
     @State private var at: Int?
@@ -68,7 +69,7 @@ struct MoreMenu: View {
     static func height(_ groups: [[MoreItem]]) -> CGFloat { CGFloat(groups.flatMap { $0 }.count) * row + CGFloat(groups.count - 1) * 9 + 18 }
 
     var body: some View {
-        let ink = look == .clean ? PanelInk.black : .cream
+        let ink = PanelInk.on(scheme)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(groups.indices, id: \.self) { g in
                 if g > 0 { Rectangle().fill(ink.line).frame(height: 1).padding(.horizontal, 12).padding(.vertical, 4) }
@@ -77,9 +78,9 @@ struct MoreMenu: View {
         }
         .padding(9)
         .frame(width: Self.width)
-        .background(RoundedRectangle(cornerRadius: 18).fill(look == .clean ? Color(nsColor: LeakColor.hex(0x1B191F)) : ink.surface)
+        .background(RoundedRectangle(cornerRadius: 18).fill(scheme == .dark ? Color(nsColor: LeakColor.hex(0x1F1A2D)) : ink.surface)
             .shadow(color: .black.opacity(0.28), radius: 14, y: 6))
-        .overlay { if look == .clean { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.16)) } }
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(scheme == .dark ? 0.18 : 0.9)) }
         .focusable()
         .focused($focused)
         .focusEffectDisabled()

@@ -1,6 +1,6 @@
 # Testing
 
-Cumpute has two layers of tests:
+Essplode has two layers of tests:
 
 - **Host tests** (`make test`, ~60 s, no window, no Windows image): compiled C/Objective-C
   harnesses that link one real device or subsystem against a fake `CPU`, RAM and Q35 hooks.
@@ -18,7 +18,7 @@ an M-series Mac; the timings below are from 2026-12-19 after `make`.
 
 Never run the `tools/check/` scripts while a machine you use is running: they start test VMs
 that compete for the Mac. Every script refuses to start if
-`pgrep -qf "^win(11)?/superfast |Cumpute.app/Contents/MacOS/superfast"` matches. They also
+`pgrep -qf "^win(11)?/superfast |Essplode.app/Contents/MacOS/superfast"` matches. They also
 run every VM with `HDA_MUTE=1`, so test VMs never use the Mac's speakers. Use disposable
 copies only; never point `IMG`/`VARS` at `win/disk.img` or `win/vars.fd`.
 
@@ -39,7 +39,7 @@ running it without `make`; the build rules use the target path as the output nam
 | `make check_fmt` | ~0.21 s | Texture format mapping, views, copies and snapshot of allocation formats (`tests/check_fmt.m`). Exit 77 without Metal (the recipe accepts it in `make test`). | `make check_fmt` |
 | `make bench_dav` | ~1 s | Builds `build/bench_dav` and runs a 50 MiB GET and PUT through `net.c`/`dav.c` from a fake guest, prints throughput counters and verifies the PUT file. Not a pass/fail test; optional size argument in MiB (`build/bench_dav 10`). Env tunables: `BENCH_WINDOW`, `BENCH_MSS`, `BENCH_BATCH`, `BENCH_ACK`. | `make bench_dav` |
 | `make bench` | depends on `bench/run.py` | Native, Rosetta 2, the emulator (normal and `-t` no TSO) and QEMU (if available) benchmark table. Not part of `make test`. | `make bench` |
-| `make app` / `make dmg` | build only | Builds `build/Cumpute.app` (and DMG). `make test` depends on `app` and then runs `tests/check_app.sh`. | `make app` |
+| `make app` / `make dmg` | build only | Builds `build/Essplode.app` (and DMG). `make test` depends on `app` and then runs `tests/check_app.sh`. | `make app` |
 | `make clean` | instant | Removes `build/`. | `make clean` |
 
 Metal tests return 77 when `MTLCreateSystemDefaultDevice()` is nil; `make check_geo`,
@@ -69,7 +69,7 @@ sources are under `tests/`. Each exits nonzero on failure and prints a summary.
 | `tests/check_interp.c` + `tests/oracle.c` -> `build/check_interp`, `build/oracle` | 7.1 s | Random x86-64 instruction sequences and paging: interpreter against the Rosetta 2 oracle (`oracle` built as x86_64), comparing registers, XMM state, memory hash and defined flags. `make test` runs 200 rounds (409600 instructions). Optional args: round count, seed. | `make build/check_interp build/oracle && build/check_interp build/oracle 200` |
 | `tests/check_jit.c` -> `build/check_jit` | 1.6 s (normal), 4.5 s (`BATCH=1`) | JIT against interpreter on random x86 sequences under guest paging, branches and self-modifying code. `make test` runs 20000 sequences normally and again with `BATCH=1` (published batches). `M32=1` tests 32-bit mode; `NO_BATCH=1` disables batch translation. Args: `[rounds] [seed] [maxlen]`. | `build/check_jit 20000 [--seed N]`, `BATCH=1 build/check_jit 20000`, `M32=1 build/check_jit 20000` |
 | `tests/check_setup.sh` | 0.02 s | `drv/cd/setup.cmd`: CRLF-only file, unconditional `HiberbootEnabled=0` before every `powercfg`, and sleep button mapped to hibernate (2) on all stock schemes, AC and DC. | `sh tests/check_setup.sh` |
-| `tests/check_app.sh` | 0.12 s | `Cumpute --print-command` versus `windows.sh` for the same machine settings (`cores`, memory, sound, network, refresh, shared folder), plus environment/argv comparison. Needs `build/Cumpute.app` (built by `make app` in `make test`). | `sh tests/check_app.sh` |
+| `tests/check_app.sh` | 0.12 s | `Essplode --print-command` versus `windows.sh` for the same machine settings (`cores`, memory, sound, network, refresh, shared folder), plus environment/argv comparison. Needs `build/Essplode.app` (built by `make app` in `make test`). | `sh tests/check_app.sh` |
 
 `build/check_jit` is linked against the full emulator objects and Hypervisor framework and
 is codesigned by the Makefile; it must be run from the repository root (relative guest paths
@@ -93,7 +93,7 @@ These are not run by `make test` but are built for manual or benchmark tests:
 | `build/bench_dav` | Host network benchmark binary behind `make bench_dav`. |
 | `build/bench.arm`, `build/bench.ros`, `build/bench.x86`, `build/bench.flat`, `build/rom.bin` | Benchmark guests used by `make bench`/`tools/perf/bench.sh`. |
 | `build/kern.x86`, `build/sys.x86`, `build/modes.x86`, `build/tri.x86` | Bare guest programs for manual kernel/system/mode/GPU experiments (`tests/modes.sh`, `tools/qemu.sh`, etc.). |
-| `make app` / `make dmg` | Builds the Cumpute Mac app from `app/build.sh`; `tests/check_app.sh` tests its `--print-command` path without starting a VM. |
+| `make app` / `make dmg` | Builds the Essplode Mac app from `app/build.sh`; `tests/check_app.sh` tests its `--print-command` path without starting a VM. |
 
 `sh tools/perf/bench.sh` is the Mac-side benchmark runner (builds the bench/test binaries,
 runs each benchmark three times by default, appends to `perf/history.csv`); it is a

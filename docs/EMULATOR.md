@@ -1,6 +1,6 @@
 # The emulator
 
-`superfast` is the emulator inside Cumpute: a full-system x86-64 emulator for Apple silicon, written in C and ARM64
+`superfast` is the emulator inside Essplode: a full-system x86-64 emulator for Apple silicon, written in C and ARM64
 assembly. The translator runs 64-bit code and flat 32-bit user code as ARM64 inside Hypervisor.framework. Each guest core
 has its own thread, vCPU, translator and local APIC. Systems start from UEFI firmware, or from SeaBIOS for Windows XP x64.
 
@@ -46,7 +46,7 @@ With firmware, `-a` adds sound (HD Audio, 16-bit stereo; `sh windows.sh -a` for 
 
 Linux here was Alpine 3.25.1's `vmlinuz-virt` with an initramfs made from its minirootfs (`tools/linux-image.sh`,
 files in `linux/`, which is not tracked). For a firmware-booted installer ISO instead,
-`sh tools/linux/make-disk.sh path/to/installer.iso` makes a Cumpute machine (blank sparse disk,
+`sh tools/linux/make-disk.sh path/to/installer.iso` makes an Essplode machine (blank sparse disk,
 writable firmware vars and `machine.json`); see
 [tools/linux/README.md](../tools/linux/README.md).
 The vars file is a copy of Homebrew's `edk2-i386-vars.fd` when there is one (`tools/make-vars.sh DEST` makes it, for any machine folder), else a blank 540672-byte store of 0xff that edk2 formats on first boot; the emulator also makes that store itself when its `-v` file is missing or empty.
@@ -55,12 +55,12 @@ The vars file is a copy of Homebrew's `edk2-i386-vars.fd` when there is one (`to
 `NO32=1` interprets 32-bit code.
 `PROF=N` samples what every core does, starting after N seconds.
 
-### Cumpute app
+### Essplode app
 
-    make app          # build/Cumpute.app (SwiftUI front end with build/superfast)
-    make dmg          # the same app in a disk image, build/Cumpute.dmg
+    make app          # build/Essplode.app (SwiftUI front end with build/superfast)
+    make dmg          # the same app in a disk image, build/Essplode.dmg
 
-`make app` builds and signs `build/Cumpute.app` (ad hoc without `SIGN_ID`) with the firmware, the guest-tools disc
+`make app` builds and signs `build/Essplode.app` (ad hoc without `SIGN_ID`) with the firmware, the guest-tools disc
 `build/driver.iso` (built by `drv/cd.sh`) and the files new machines are made from (`Contents/Resources/setup`), so it
 needs nothing from the repository. When present, it also bundles SeaBIOS (`build/seabios`, for Windows XP x64) and the
 Sparkle updater framework (`build/sparkle`). Without `build/driver.iso` it still builds, but then makes new machines
@@ -138,7 +138,7 @@ to `build/ctl`. From another shell:
 
 M4 Max, seconds, median of 3 runs, with one CPU.
 
-| | Cumpute |
+| | Essplode |
 |---|---|
 | boot to init | 0.29 |
 | shell loop, 100,000 turns | 0.12 |
@@ -154,7 +154,7 @@ M4 Max, seconds, median of 3 runs, with one CPU.
 
 M4 Max, times in ms. Best of 5. The same C source, SSE2 baseline.
 
-| | native | Rosetta 2 | Cumpute | without TSO |
+| | native | Rosetta 2 | Essplode | without TSO |
 |---|---|---|---|---|
 | calls (fib) | 72.9 | 70.6 | 104.6 | 106.2 |
 | sieve | 35.1 | 66.0 | 69.8 | 55.7 |

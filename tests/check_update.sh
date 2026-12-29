@@ -5,7 +5,7 @@
 # (tools/sparkle.sh). Nothing leaves this Mac; only SIGN_ID uses the keychain.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-src=$root/build/Cumpute.app
+src=$root/build/Essplode.app
 [ -d "$src/Contents/Frameworks/Sparkle.framework" ] || { echo "check_update: skipped, no app with Sparkle (tools/sparkle.sh, then make app)"; exit 0; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/check_update.XXXXXX"); tmp=$(cd "$tmp" && pwd -P)
 id=com.cumpute.updatetest server= machine=
@@ -37,9 +37,9 @@ i=0; until [ -s "$tmp/port" ]; do i=$((i+1)); [ $i -lt 50 ] || die "no local ser
 base=http://localhost:$(cat "$tmp/port")
 swiftc -D UPDATE_TEST -F build/sparkle -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -module-cache-path build/ModuleCache \
     -disable-sandbox -swift-version 5 -target arm64-apple-macos14.0 app/*.swift -framework AppKit -framework SwiftUI \
-    -framework UniformTypeIdentifiers -framework ServiceManagement -framework IOKit -o "$tmp/Cumpute"
+    -framework UniformTypeIdentifiers -framework ServiceManagement -framework IOKit -o "$tmp/Essplode"
 for v in 1 2; do
-    a=$tmp/v$v/Cumpute.app; cp -Rc "$src" "$a"; cp "$tmp/Cumpute" "$a/Contents/MacOS/Cumpute"
+    a=$tmp/v$v/Essplode.app; cp -Rc "$src" "$a"; cp "$tmp/Essplode" "$a/Contents/MacOS/Essplode"
     p() { /usr/libexec/PlistBuddy -c "$1" "$a/Contents/Info.plist"; }
     p "Set :CFBundleIdentifier $id"; p "Set :CFBundleVersion $v"; p "Set :CFBundleShortVersionString $v.0 Public Beta"
     p "Set :SUFeedURL $base/appcast.xml"; p "Delete :SUPublicEDKey" 2>/dev/null || :; p "Add :SUPublicEDKey string $pub"
@@ -52,14 +52,14 @@ for v in 1 2; do
         codesign --force --sign "${SIGN_ID:--}" ${SIGN_ID:+--options runtime} "$part" 2>/dev/null
     done
 done
-hdiutil create -quiet -volname Cumpute -fs HFS+ -srcfolder "$tmp/v2" -format UDZO "$tmp/www/good.dmg"
+hdiutil create -quiet -volname Essplode -fs HFS+ -srcfolder "$tmp/v2" -format UDZO "$tmp/www/good.dmg"
 echo "What is new & <better>" > "$tmp/notes"
 feed() { sh tools/appcast.sh "$tmp/www/good.dmg" "$base/$1.dmg" "$tmp/notes" "$tmp/www/appcast.xml" "$tmp/$2.key"; }
 defaults write $id AppleLanguages -array en # refused() reads the message
-app=$tmp/run/Cumpute.app
+app=$tmp/run/Essplode.app
 start() {
-    pkill -f "^$tmp/run/" 2>/dev/null || :; rm -rf "$app" "$HOME/Library/Caches/$id"; cp -Rc "$tmp/v1/Cumpute.app" "$app"; : > "$tmp/log"
-    env UPDATE_TEST_LOG="$tmp/log" CUM_PUTE_SUPPORT="$tmp/support" CUM_PUTE_REPO="$tmp/repo" "$app/Contents/MacOS/Cumpute" >/dev/null 2>&1 &
+    pkill -f "^$tmp/run/" 2>/dev/null || :; rm -rf "$app" "$HOME/Library/Caches/$id"; cp -Rc "$tmp/v1/Essplode.app" "$app"; : > "$tmp/log"
+    env UPDATE_TEST_LOG="$tmp/log" CUM_PUTE_SUPPORT="$tmp/support" CUM_PUTE_REPO="$tmp/repo" "$app/Contents/MacOS/Essplode" >/dev/null 2>&1 &
 }
 until_log() { i=0; until grep -q "$1" "$tmp/log"; do i=$((i+1)); [ $i -lt "${2:-60}" ] || die "no '$1'"; sleep 0.25; done; }
 version() { /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$app/Contents/Info.plist"; }

@@ -963,6 +963,30 @@ static void test_mic(void) {
     iverb(0x437040);
     wr(IN, 1, 0);
 
+    // For Vista the level has a range of 0..12 with 0 dB in the middle, where Vista starts: bit-exact there.
+    hda_vista = 1;
+    iverb(0x17ff00);
+    assert(iverb(0x4f000d) == 0x80030c06 && iverb(0x4b2000) == 6 && iverb(0x4b0000) == 6);
+    iverb(0x420011), iverb(0x470610), iverb(0x570720), iverb(0x170500);
+    start_in_buf(0x9000, 4800, 0x11, 0x10);
+    mic_put(sig, 2400);
+    iverb(0x436000); // left -6 dB, right 0 dB
+    consume();
+    for (int k = 0; k < HDA_FRAMES; k++) {
+        const s16 *p = (const s16 *)(const void *)(ram + 0x9000);
+        assert(p[2 * k] == (s16)(sig[k] * g58 / 32768) && p[2 * k + 1] == sig[k]);
+    }
+    wr(IN, 1, 0);
+    // A saved machine keeps the range its guest knows; a file without the record has the long one.
+    char pv[] = "/tmp/check_hdaXXXXXX";
+    write_snap(pv);
+    hda_vista = 0;
+    read_snap(pv);
+    unlink(pv);
+    assert(hda_vista == 1 && iverb(0x4b2000) == 0 && iverb(0x4b0000) == 6);
+    hda_vista = 0;
+    iverb(0x17ff00);
+
     // Save and load with "hda.adc" record (including amp), an older 6-byte record (loads as 0 dB), and without it.
     iverb(0x420011), iverb(0x470610), iverb(0x570720), iverb(0x570887);
     iverb(0x43603a), iverb(0x435080);

@@ -4,7 +4,7 @@ import Combine
 import Sparkle
 
 /// Automatic updates with Sparkle. Info.plist names the feed (SUFeedURL) and the public half of the key that signs the feed and
-/// the downloads (SUPublicEDKey); a build without both has no updater. Cumpute asks before it installs anything, and an update
+/// the downloads (SUPublicEDKey); a build without both has no updater. Essplode asks before it installs anything, and an update
 /// waits until no machine is running, because a machine runs from the emulator inside the app that would be replaced.
 final class Updater: NSObject, SPUUpdaterDelegate {
     private let manager: MachineManager
@@ -41,8 +41,8 @@ final class Updater: NSObject, SPUUpdaterDelegate {
 #if !UPDATE_TEST
         let names = manager.machines.filter { manager.runningIDs.contains($0.id) }.map(\.name)
         let alert = NSAlert()
-        alert.messageText = "Cumpute updates when your machines are off"
-        alert.informativeText = "Shut down or suspend \(ListFormatter.localizedString(byJoining: names)) when it suits you. Cumpute then updates and opens again by itself."
+        alert.messageText = "Essplode updates when your machines are off"
+        alert.informativeText = "Shut down or suspend \(ListFormatter.localizedString(byJoining: names)) when it suits you. Essplode then updates and opens again by itself."
 #endif
         waiting = manager.$runningIDs.filter(\.isEmpty).first().receive(on: DispatchQueue.main).sink { [weak self] _ in
             self?.waiting = nil

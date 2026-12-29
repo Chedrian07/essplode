@@ -92,7 +92,7 @@ void cpu_exception(CPU *a, int vec, int err) {
     (void)err;
     last_vec = vec, excs++, a->halted = 2;
 }
-int hda_xp, hda_mic;
+int hda_xp, hda_mic, hda_vista;
 void hda_reset(CPU *a) { (void)a; }
 void hda_mmio(u32 off, void *b, int n, int wr) { (void)off, (void)b, (void)n, (void)wr; }
 void hda_poll(void) {}
@@ -372,7 +372,7 @@ static void test_pci(void) {
         eq("edid-dtd-w", e[56] | (e[58] >> 4) << 8, round ? 1912 : ew); // q35_native aligns the width to 8
         eq("edid-dtd-h", e[59] | (e[61] >> 4) << 8, eh);
         eq("edid-dtd-clock", (e[54] | e[55] << 8) > 0, 1);
-        eq("edid-name", memcmp(e + 77, "Cumpute\n", 8), 0);
+        eq("edid-name", memcmp(e + 77, "Essplode\n", 9), 0);
     }
     mw16(0xfc000000, 0x1234);
     eq("edid-read-only", mr8(0xfc000000) | mr8(0xfc000001) << 8, 0xff00);

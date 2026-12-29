@@ -1456,7 +1456,7 @@ static int edid_make(u8 e[128]) {
     u32 hbl = 160, hfp = 48, hsw = 32, vfp = 3, vsw = 6, vbl = h * 46 / 1621 + 1;
     if (vbl < vfp + vsw + 6)
         vbl = vfp + vsw + 6;
-    // The machine's refresh rate (HZ, Cumpute's Refresh rate): Linux paces its compositor by it, so at 60 a dragged
+    // The machine's refresh rate (HZ, Essplode's Refresh rate): Linux paces its compositor by it, so at 60 a dragged
     // window trailed the Mac-drawn pointer on a 120 Hz screen. The pixel clock tops out at 655.35 MHz: a mode too big
     // for the rate asks for the fastest that fits.
     u32 hz = __atomic_load_n(&disp_hz, __ATOMIC_ACQUIRE);
@@ -1474,7 +1474,7 @@ static int edid_make(u8 e[128]) {
     d[11] = (u8)((hfp >> 8) << 6 | (hsw >> 8) << 4 | (vfp >> 4) << 2 | vsw >> 4);
     d[12] = (u8)wmm, d[13] = (u8)hmm, d[14] = (u8)((wmm >> 8) << 4 | (hmm >> 8 & 15));
     d[17] = 0x1a; // digital separate sync, +hsync -vsync as reduced blanking has it
-    static const u8 name[18] = {0, 0, 0, 0xfc, 0, 'C', 'u', 'm', 'p', 'u', 't', 'e', '\n', ' ', ' ', ' ', ' ', ' '};
+    static const u8 name[18] = {0, 0, 0, 0xfc, 0, 'E', 's', 's', 'p', 'l', 'o', 'd', 'e', '\n', ' ', ' ', ' ', ' '};
     memcpy(e + 72, name, 18);
     e[93] = e[111] = 0x10; // two dummy descriptors
     u8 sum = 0;
@@ -2355,7 +2355,7 @@ static int map_file(const char *name, int flags, u64 *size) {
     struct stat s;
     if (fd < 0 || fstat(fd, &s))
         return fprintf(stderr, "q35: %s: %s\n", name, strerror(errno)), exit(1), -1;
-    if (flags == O_RDWR && flock(fd, LOCK_EX | LOCK_NB)) // two machines on one disk ruin it; Cumpute checks this lock before snapshots
+    if (flags == O_RDWR && flock(fd, LOCK_EX | LOCK_NB)) // two machines on one disk ruin it; Essplode checks this lock before snapshots
         return fprintf(stderr, "q35: %s is in use by another running machine\n", name), exit(1), -1;
     *size = s.st_size;
     return fd;
@@ -2488,6 +2488,7 @@ void q35_reset(void) {
         pci_bar(&pd[HDA], 0, 0x4000, 0);
         pci_msi(&pd[HDA]);
         hda_xp = legacy;
+        hda_vista = net_82573(); // the network card made for Vista tells
         hda_reset(cpu);
     }
     if (network) {

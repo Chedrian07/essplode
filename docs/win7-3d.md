@@ -89,7 +89,7 @@ nothing and does not restart. It:
 - sets WebClient to start automatically, lifts its file-size limits, turns off proxy auto-detection and maps Z: to
   the Mac at sign-in;
 - turns off pointer acceleration (this user, the sign-in screen and new users);
-- turns Windows hibernation off and makes the sleep button do nothing (see below; Suspend in Cumpute is an emulator
+- turns Windows hibernation off and makes the sleep button do nothing (see below; Suspend in Essplode is an emulator
   snapshot and needs nothing from Windows);
 - stages the package with `pnputil -i -a` and puts it on the device with `sfinst7.exe`.
 
@@ -121,7 +121,7 @@ To see what DWM decides:
 ## Not done
 
 - Windows hibernation (so setup7.cmd turns it off): Windows 7 comes back to a black screen and stops with 0x116
-  (VIDEO_TDR_FAILURE), because the new emulator process has none of the GPU's state. Suspend in Cumpute (an
+  (VIDEO_TDR_FAILURE), because the new emulator process has none of the GPU's state. Suspend in Essplode (an
   emulator snapshot, `suspend FILE` and `-r FILE`) works.
 - ClearType gamma tables.
 - Direct3D 10 levels 10_0 and 9_x.

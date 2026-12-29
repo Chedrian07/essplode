@@ -11,7 +11,7 @@ enum HaikuDisk {
 
     /// The EFI partition of a Haiku "anyboot" disc, which has an MBR beside its ISO 9660 file system.
     static func efiPartition(ofDisc url: URL) throws -> Data {
-        let missing = CumputeError.message("This Haiku disc has no EFI partition, so Haiku could not start from the disk. Use a 64-bit anyboot ISO from haiku-os.org.")
+        let missing = EssplodeError.message("This Haiku disc has no EFI partition, so Haiku could not start from the disk. Use a 64-bit anyboot ISO from haiku-os.org.")
         let f = try FileHandle(forReadingFrom: url)
         defer { try? f.close() }
         guard let mbr = try f.read(upToCount: 512), mbr.count == 512 else { throw missing }
@@ -35,7 +35,7 @@ enum HaikuDisk {
         let f = try FileHandle(forUpdating: url)
         defer { try? f.close() }
         let size = try f.seekToEnd()
-        guard sizes.contains(size), size % sector == 0 else { throw CumputeError.message("Haiku needs a disk of 4 GB to 1 TB, in whole sectors of 512 bytes.") }
+        guard sizes.contains(size), size % sector == 0 else { throw EssplodeError.message("Haiku needs a disk of 4 GB to 1 TB, in whole sectors of 512 bytes.") }
         let sectors = size / sector
         func put(_ data: Data, _ at: UInt64) throws { try f.seek(toOffset: at); try f.write(contentsOf: data) }
 

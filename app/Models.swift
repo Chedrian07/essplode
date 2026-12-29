@@ -29,9 +29,9 @@ enum Host {
         let best = ids.prefix(Int(n)).compactMap { CGDisplayCopyDisplayMode($0)?.refreshRate }.max() ?? 0
         return best >= 24 ? min(240, Int(best.rounded())) : 60
     }
-    static let supportAddress = "support@cum.limited"
+    static let supportAddress = "hello@essplode.app"
 
-    /// An email to support that says what the Mac and Cumpute are: no names, paths or machines.
+    /// An email to support that says what the Mac and Essplode are: no names, paths or machines.
     static var reportURL: URL? {
         var size = 0
         sysctlbyname("hw.model", nil, &size, nil, 0)
@@ -43,8 +43,8 @@ enum Host {
         url.scheme = "mailto"
         url.path = supportAddress
         url.queryItems = [
-            URLQueryItem(name: "subject", value: "Cumpute \(version)"),
-            URLQueryItem(name: "body", value: "What happened, and in which system (Windows 11, Ubuntu, ...)?\n\n\n\nCumpute \(version) (\(build))\nMac: \(String(cString: model))\n\(ProcessInfo.processInfo.operatingSystemVersionString)\n"),
+            URLQueryItem(name: "subject", value: "Essplode \(version)"),
+            URLQueryItem(name: "body", value: "What happened, and in which system (Windows 11, Ubuntu, ...)?\n\n\n\nEssplode \(version) (\(build))\nMac: \(String(cString: model))\n\(ProcessInfo.processInfo.operatingSystemVersionString)\n"),
         ]
         return url.url
     }
@@ -518,7 +518,7 @@ struct MachineListEntry: Codable {
     let deletable: Bool
 }
 
-enum CumputeError: LocalizedError {
+enum EssplodeError: LocalizedError {
     case message(String)
 
     var errorDescription: String? {
@@ -581,7 +581,7 @@ enum Paths {
             let bios = dir.appendingPathComponent("seabios.bin"), vga = dir.appendingPathComponent("vgabios.bin")
             if FileManager.default.fileExists(atPath: bios.path) && FileManager.default.fileExists(atPath: vga.path) { return (bios, vga) }
         }
-        throw CumputeError.message("This copy of Cumpute has no SeaBIOS, which Windows XP starts from. Build it with tools/seabios/build.sh, then build the app again.")
+        throw EssplodeError.message("This copy of Essplode has no SeaBIOS, which Windows XP starts from. Build it with tools/seabios/build.sh, then build the app again.")
     }
 
     static let firmwareVarsSize = 540_672 // Q35_VARS_SIZE in src/q35.h: edk2-i386 vars for the x86_64 code image
@@ -600,11 +600,11 @@ enum Paths {
         // failure (other than the file simply not being there) or a non-regular file is left alone.
         var destStat = stat()
         if stat(dest.path, &destStat) == 0 {
-            guard (Int(destStat.st_mode) & 0o170000) == 0o100000 else { throw CumputeError.message("\(dest.path) is not a regular file") }
+            guard (Int(destStat.st_mode) & 0o170000) == 0o100000 else { throw EssplodeError.message("\(dest.path) is not a regular file") }
             if destStat.st_size > 0 { return }
         } else if errno != ENOENT {
             let failure = errno
-            throw CumputeError.message("Cannot read \(dest.path): \(String(cString: strerror(failure)))")
+            throw EssplodeError.message("Cannot read \(dest.path): \(String(cString: strerror(failure)))")
         }
         if let template = firmware("edk2-i386-vars.fd"), let templateSize = size(of: template), templateSize > 0 {
             if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }

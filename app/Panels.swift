@@ -28,11 +28,12 @@ final class PanelExit: ObservableObject {
 struct PanelInk: EnvironmentKey {
     let surface, text, dim, field, button, line, off, accent, drop, dropText, bad: Color
     private static func c(_ v: UInt32) -> Color { Color(nsColor: LeakColor.hex(v)) }
-    static let cream = PanelInk(surface: c(0xF7F3EA), text: c(0x141216), dim: c(0x575060), field: c(0xE9E3D5), button: c(0xE4DCCB), line: c(0x141216).opacity(0.13),
-                                off: c(0xCBC4B5), accent: c(0x8B6CF2), drop: c(0x141216), dropText: c(0xF7F3EA), bad: c(0xB3261E))
-    static let black = PanelInk(surface: c(0x0B0A0D), text: c(0xF7F3EA), dim: c(0xA8A2B2), field: c(0x232028), button: c(0x2B2832), line: Color.white.opacity(0.12),
-                                off: c(0x3D3946), accent: c(0xB79CFF), drop: c(0x232028), dropText: c(0xF7F3EA), bad: c(0xFF8A80))
-    static let defaultValue = cream
+    static let light = PanelInk(surface: c(0xF6F3FF), text: c(0x15121D), dim: c(0x4B4260), field: Color.white.opacity(0.62), button: Color.white.opacity(0.78), line: c(0x15121D).opacity(0.13),
+                                off: c(0xBDB2D8), accent: c(0x7A58EA), drop: c(0x15121D), dropText: c(0xF5F3FB), bad: c(0xB3261E))
+    static let black = PanelInk(surface: c(0x0B0A0D), text: c(0xF5F3FB), dim: c(0xBDB7CC), field: Color.white.opacity(0.10), button: Color.white.opacity(0.15), line: Color.white.opacity(0.12),
+                                off: Color.white.opacity(0.22), accent: c(0xB79CFF), drop: Color.white.opacity(0.10), dropText: c(0xF5F3FB), bad: c(0xFF8A80))
+    static let defaultValue = light
+    static func on(_ scheme: ColorScheme) -> PanelInk { scheme == .dark ? .black : .light }
 }
 extension EnvironmentValues {
     var panelInk: PanelInk { get { self[PanelInk.self] } set { self[PanelInk.self] = newValue } }
@@ -42,6 +43,7 @@ extension EnvironmentValues {
 struct PanelStage<Content: View>: View {
     let engine: LeakEngine
     @ObservedObject private var ticker: LeakEngine.Ticker
+    @Environment(\.colorScheme) private var scheme
     let look: DarkLook
     let box: CGRect
     let content: Content
@@ -50,7 +52,7 @@ struct PanelStage<Content: View>: View {
     }
     var body: some View {
         content
-            .environment(\.panelInk, look == .clean ? .black : .cream)
+            .environment(\.panelInk, PanelInk.on(scheme))
             .environment(\.panelBox, box)
             .opacity(look == .clean ? 1 : Double(max(0, min(1, (engine.fill.x - 0.72) / 0.24))))
     }
@@ -67,6 +69,7 @@ struct PanelLayout<Content: View, Actions: View>: View {
     @Environment(\.panelBox) private var box
     @Environment(\.panelHoldsButtons) private var inside
     @Environment(\.darkLook) private var look
+    @Environment(\.colorScheme) private var scheme
     @ViewBuilder let content: Content
     @ViewBuilder let actions: Actions
 
@@ -97,7 +100,6 @@ struct PanelLayout<Content: View, Actions: View>: View {
     }
 
     private var side: CGFloat { box.width < 560 ? 28 : 38 }
-    private var scheme: ColorScheme { look == .clean ? .dark : .light } // the panel is cream in dark mode too
     private var buttons: some View { HStack(spacing: 24) { actions }.buttonStyle(LeakTextButtonStyle()).lineLimit(1).frame(height: 44) }
 }
 
@@ -554,7 +556,7 @@ struct SettingsPanel: View {
                 }
             }
         if micDenied && draft.microphone && draft.sound && !isXP {
-            PanelNote("Microphone access is off. Allow Cumpute under System Settings > Privacy & Security > Microphone.", bad: true)
+            PanelNote("Microphone access is off. Allow Essplode under System Settings > Privacy & Security > Microphone.", bad: true)
         }
         PanelRow("Battery saver: limit CPU") {
             PanelPicker("Battery saver: limit CPU", selection: $draft.cpuLimit,
@@ -668,7 +670,7 @@ struct SettingsPanel: View {
 
     @ViewBuilder private var startupPane: some View {
         PanelSwitch("Start this machine when I log in", isOn: $draft.startAtLogin)
-        PanelSwitch("Suspend on quit", "When Cumpute quits while this machine runs.", isOn: isXP ? .constant(false) : $draft.suspendOnQuit).disabled(isXP)
+        PanelSwitch("Suspend on quit", "When Essplode quits while this machine runs.", isOn: isXP ? .constant(false) : $draft.suspendOnQuit).disabled(isXP)
         PanelRow("Keyboard") { PanelPicker("Keyboard", selection: $draft.keys, options: [("mac", "Mac shortcuts"), ("pc", "PC keys")]) }
         PanelRow("Release the pointer with") {
             PanelPicker("Release the pointer with", selection: $draft.release, options: releaseOptions.map { ($0, releaseLabel($0)) })
@@ -883,7 +885,7 @@ struct SettingsPanel: View {
         if let share = draft.shares.last { panel.directoryURL = URL(fileURLWithPath: share, isDirectory: true) }
         if panel.runModal() == .OK {
             if let invalid = panel.urls.first(where: { $0.path.contains(":") }) {
-                showErrorAlert(CumputeError.message("Shared folder paths cannot contain a colon. Rename the folder or choose another path.\n\(invalid.path)"))
+                showErrorAlert(EssplodeError.message("Shared folder paths cannot contain a colon. Rename the folder or choose another path.\n\(invalid.path)"))
                 return
             }
             for url in panel.urls where !shownShares.contains(url.path) {
@@ -1066,7 +1068,7 @@ struct NewMachinePanel: View {
             Spacer(minLength: 8)
             Button { chooseISO() } label: {
                 Text(isoPath.isEmpty ? "Choose…" : "Change…").font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(ink.drop).padding(.horizontal, 18).padding(.vertical, 9)
+                    .foregroundStyle(LeakColor.ink).padding(.horizontal, 18).padding(.vertical, 9)
                     .background(Capsule().fill(ink.dropText))
             }
             .buttonStyle(.plain)
@@ -1080,7 +1082,7 @@ struct NewMachinePanel: View {
 
     private func useInstaller(_ url: URL) {
         guard !working else { return } // a drop while the machine is being created changes nothing
-        errorMessage = MachineStore.discProblem(url) ?? (MachineStore.isARMDisc(url) ? "“\(url.lastPathComponent)” is the ARM version. Cumpute runs the 64-bit PC version (x64 or amd64)." : nil)
+        errorMessage = MachineStore.discProblem(url) ?? (MachineStore.isARMDisc(url) ? "“\(url.lastPathComponent)” is the ARM version. Essplode runs the 64-bit PC version (x64 or amd64)." : nil)
         if errorMessage != nil { return }
         isoPath = url.path
         isoAuto = false

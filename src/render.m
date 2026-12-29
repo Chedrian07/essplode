@@ -145,7 +145,7 @@ static void linear(u64 addr, void *b, u64 n, int to_guest) { // through the aper
 @public
     id<MTLBuffer> b;
     u8 *base; // shared mapping lives as long as the chunk owns b
-    u32 pos;
+    u32 pos, idle;
     _Atomic int live;
     u64 use;
 }
@@ -211,6 +211,27 @@ static int place_store(Store *__unsafe_unretained s, u64 n, int own) {
 static Store *store(u64 n, int own) {
     Store *s = [Store new];
     return place_store(s, n, own) ? s : nil;
+}
+static void trim_chunks(void) { // free excess chunks after many idle submissions
+    enum { CHUNK_KEEP = 4, CHUNK_IDLE = 128 };
+    if (chunks.count <= CHUNK_KEEP) return;
+    u32 keep = 0;
+    u64 d = done;
+    for (NSUInteger i = 0; i < chunks.count;) {
+        Chunk *c = chunks[i];
+        if (c == chunk_now || c->live || c->use > d) {
+            c->idle = 0, i++;
+            continue;
+        }
+        if (++keep <= CHUNK_KEEP) {
+            c->idle = 0, i++;
+            continue;
+        }
+        if (++c->idle >= CHUNK_IDLE)
+            [chunks removeObjectAtIndex:i];
+        else
+            i++;
+    }
 }
 // The calling resource or staging owner keeps the Store and its buffer alive.
 static u8 *bytes(Store *__unsafe_unretained s) { return s->c ? s->c->base + s->off : s->b.contents; }
@@ -841,16 +862,55 @@ static int make(Res *r) { // its storage
 }
 static void wrote_texture(Res *__unsafe_unretained r) { cb(), r->wrote = cmds; } // apart from as a target, for runs_ahead
 static MTLOrigin org(u32 x, u32 y, u32 z) { return MTLOriginMake(x, y, z); }
+// Windows keeps depth and stencil in one texel: 24 bits of depth below 8 of stencil, or a float and then a byte of stencil.
+// Metal keeps floats, and copies the two apart. n texels of format f:
+static void split_zs(u32 f, const u8 *restrict p, float *restrict z, u8 *restrict st, u32 n) {
+    const u32 *v = (const u32 *)p;
+    if (f >= 44)
+        for (u32 i = 0; i < n; i++)
+            z[i] = (float)(v[i] & 0xffffff) / 16777215.0f, st[i] = v[i] >> 24;
+    else
+        for (u32 i = 0; i < n; i++)
+            memcpy(&z[i], &v[2 * i], 4), st[i] = (u8)v[2 * i + 1];
+}
+static void join_zs(u32 f, u8 *restrict p, const float *restrict z, const u8 *restrict st, u32 n) {
+    u32 *v = (u32 *)p;
+    if (f >= 44)
+        for (u32 i = 0; i < n; i++) {
+            double d = z[i] > 0 ? z[i] < 1 ? z[i] : 1 : 0; // also of what is no number
+            v[i] = (u32)(d * 16777215.0 + 0.5) | (u32)st[i] << 24;
+        }
+    else
+        for (u32 i = 0; i < n; i++)
+            memcpy(&v[2 * i], &z[i], 4), v[2 * i + 1] = st[i];
+}
 static void put_texture(Res *r, u32 sub, const u32 *box, Store *s, u32 pitch, u32 slice) { // from a buffer
     u32 m = sub % MAX(r->d.mips, 1u), l = sub / MAX(r->d.mips, 1u);
-    if (!r->t || m >= r->t.mipmapLevelCount || l >= r->t.arrayLength)
+    if (!r->t || r->t.sampleCount > 1 || m >= r->t.mipmapLevelCount || l >= r->t.arrayLength)
         return;
     u32 w = sf_mip(r->d.width, m), h = sf_mip(r->d.height, m), z = r->d.dim == 4 ? sf_mip(r->d.depth, m) : 1;
     if (box[0] >= w || box[1] >= h || box[2] >= z || !box[3] || !box[4] || !box[5])
         return;
+    MTLSize size = MTLSizeMake(MIN(box[3], w - box[0]), MIN(box[4], h - box[1]), MIN(box[5], z - box[2]));
+    if (has_stencil(r->f)) {
+        u32 cw = (u32)size.width, ch = (u32)size.height, cd = (u32)size.depth, zp = SF_ALIGN_PITCH(cw * 4), sp = SF_ALIGN_PITCH(cw);
+        Store *a = store((u64)zp * ch * cd, 0), *b = store((u64)sp * ch * cd, 0);
+        if (!a || !b)
+            return;
+        for (u32 k = 0; k < cd; k++)
+            for (u32 j = 0; j < ch; j++)
+                split_zs(r->d.format, bytes(s) + (u64)k * slice + (u64)j * pitch, (float *)(bytes(a) + ((u64)k * ch + j) * zp), bytes(b) + ((u64)k * ch + j) * sp, cw);
+        a->use = b->use = serial;
+        [blit() copyFromBuffer:a->b sourceOffset:a->off sourceBytesPerRow:zp sourceBytesPerImage:(NSUInteger)zp * ch sourceSize:size
+                     toTexture:r->t destinationSlice:l destinationLevel:m destinationOrigin:org(box[0], box[1], box[2]) options:MTLBlitOptionDepthFromDepthStencil];
+        [blit() copyFromBuffer:b->b sourceOffset:b->off sourceBytesPerRow:sp sourceBytesPerImage:(NSUInteger)sp * ch sourceSize:size
+                     toTexture:r->t destinationSlice:l destinationLevel:m destinationOrigin:org(box[0], box[1], box[2]) options:MTLBlitOptionStencilFromDepthStencil];
+        st.uploads++, wrote_texture(r);
+        return;
+    }
     s->use = serial;
-    [blit() copyFromBuffer:s->b sourceOffset:s->off sourceBytesPerRow:pitch sourceBytesPerImage:slice sourceSize:MTLSizeMake(MIN(box[3], w - box[0]), MIN(box[4], h - box[1]), MIN(box[5], z - box[2]))
-                 toTexture:r->t destinationSlice:l destinationLevel:m destinationOrigin:org(box[0], box[1], box[2]) options:is_depth(r->f) && has_stencil(r->f) ? MTLBlitOptionDepthFromDepthStencil : MTLBlitOptionNone];
+    [blit() copyFromBuffer:s->b sourceOffset:s->off sourceBytesPerRow:pitch sourceBytesPerImage:slice sourceSize:size
+                 toTexture:r->t destinationSlice:l destinationLevel:m destinationOrigin:org(box[0], box[1], box[2]) options:MTLBlitOptionNone];
     st.uploads++, wrote_texture(r);
 }
 static void pull(Res *r) { // a LINEAR one's present contents, once in a submission
@@ -1100,13 +1160,39 @@ static void copy(Res *d, u32 ds, u32 dx, u32 dy, u32 dz, Res *s, u32 ss, u32 x, 
     if (sb == db)
         w = MIN(w, dw - dx), h = MIN(h, dh - dy);
     n = MIN(n, dd - dz);
+    if (bn != dn && (has_stencil(format(s->d.format).f) || has_stencil(format(d->d.format).f))) { // their texels are not laid out alike
+        LOG(1, "gpu: a copy from format %u to %u\n", s->d.format, d->d.format);
+        return;
+    }
     if (d->lin) {
         u32 p, q, rows = (h + sb - 1) / sb, row = (w + sb - 1) / sb * bn;
         u64 at = sf_layout(&d->d, ds, &p, &q) + (u64)dz * q + (u64)(dy / db) * p + (u64)(dx / db) * bn;
         pull(s);
-        if (!s->t)
+        if (!s->t || s->t.sampleCount > 1)
             return;
         u32 sp = SF_ALIGN_PITCH(row);
+        if (has_stencil(s->f) && has_stencil(format(d->d.format).f)) {
+            u32 zp = SF_ALIGN_PITCH(w * 4), tp = SF_ALIGN_PITCH(w), f = d->d.format;
+            Store *a = store((u64)zp * h * n, 0), *b = store((u64)tp * h * n, 0);
+            if (!a || !b)
+                return;
+            [blit() copyFromTexture:s->t sourceSlice:ss / sm sourceLevel:sl sourceOrigin:org(x, y, z) sourceSize:MTLSizeMake(w, h, n)
+                           toBuffer:a->b destinationOffset:a->off destinationBytesPerRow:zp destinationBytesPerImage:(NSUInteger)zp * h options:MTLBlitOptionDepthFromDepthStencil];
+            [blit() copyFromTexture:s->t sourceSlice:ss / sm sourceLevel:sl sourceOrigin:org(x, y, z) sourceSize:MTLSizeMake(w, h, n)
+                           toBuffer:b->b destinationOffset:b->off destinationBytesPerRow:tp destinationBytesPerImage:(NSUInteger)tp * h options:MTLBlitOptionStencilFromDepthStencil];
+            u64 to = d->addr + at;
+            d->back = serial, d->seen = 0, a->use = b->use = serial;
+            [now->after addObject:^{
+                u8 *line = malloc(row);
+                for (u32 k = 0; line && k < n; k++)
+                    for (u32 j = 0; j < h; j++) {
+                        join_zs(f, line, (float *)(bytes(a) + ((u64)k * h + j) * zp), bytes(b) + ((u64)k * h + j) * tp, w);
+                        linear(to + (u64)k * q + (u64)j * p, line, row, 1);
+                    }
+                free(line);
+            }];
+            return;
+        }
         Store *t = store((u64)sp * rows * n, 0);
         [blit() copyFromTexture:s->t sourceSlice:ss / sm sourceLevel:sl sourceOrigin:org(x, y, z) sourceSize:MTLSizeMake(w, h, n)
                        toBuffer:t->b destinationOffset:t->off destinationBytesPerRow:sp destinationBytesPerImage:sp * rows options:has_stencil(s->f) ? MTLBlitOptionDepthFromDepthStencil : MTLBlitOptionNone];
@@ -1193,7 +1279,7 @@ static void update(Res *__unsafe_unretained r, const u32 *a, const u8 *data, u64
 
 // Pipeline workers only read the startup snapshot. A serial writer adds misses
 // to its own copy, so serialization never holds up a draw or another compiler.
-// Cumpute runs every machine as its own process: only the one holding the lock
+// Essplode runs every machine as its own process: only the one holding the lock
 // writes (and cleans up), so machines never overwrite each other's archive.
 enum { ArchiveLimit = 64 << 20 };
 static id<MTLBinaryArchive> reader, writer;
@@ -1695,7 +1781,8 @@ typedef struct {
     uint16_t rf[8], border[2], ds;
     u32 color[2];
 } Key;
-static NSMutableDictionary *pipes;
+static NSMutableDictionary *pipes, *pipes_old;
+static u32 pipes_cool;
 @interface PKey : NSObject <NSCopying> {
 @public
     Key k;
@@ -2133,7 +2220,10 @@ static void swap_pipelines(int all) { // GPU thread, between submissions; all: b
         Swap *w = swaps[i];
         if (!w->wait) { i++; continue; }
         if (dispatch_group_wait(w->wait, all ? DISPATCH_TIME_FOREVER : DISPATCH_TIME_NOW)) { running++, i++; continue; }
-        if (w->second && pipes[w->key] == w->first) pipes[w->key] = w->second, swapped++;
+        if (w->second) {
+            if (pipes[w->key] == w->first) pipes[w->key] = w->second, swapped++;
+            else if (pipes_old[w->key] == w->first) pipes_old[w->key] = w->second, swapped++;
+        }
         [swaps removeObjectAtIndex:i];
         if (shaderstat_on()) fprintf(stderr, "shaderstat: %llu pipelines swapped, %lu to go\n", swapped, swaps.count);
     }
@@ -2141,10 +2231,24 @@ static void swap_pipelines(int all) { // GPU thread, between submissions; all: b
         Swap *w = swaps[i];
         Shader *ps = w->ps;
         if (w->wait) { i++; continue; }
-        if (!ps) { [swaps removeObjectAtIndex:i]; continue; }
+        if (!ps || (pipes[w->key] != w->first && pipes_old[w->key] != w->first)) { [swaps removeObjectAtIndex:i]; continue; }
         swap_begin(w, ps), running++, i++;
     }
     if (all && running) swap_pipelines(1);
+}
+static void trim_pipes(void) { // two generations: active pipelines stay hot, old ones age out
+    enum { PIPE_CAP = 8192, PIPE_COOL = 4096 };
+    if (pipes_cool) { pipes_cool--; return; }
+    if (pipes.count < PIPE_CAP) return;
+    NSMutableDictionary *keep = [NSMutableDictionary dictionary];
+    for (id k in pipes_old) {
+        id v = pipes_old[k];
+        if ([v isKindOfClass:[Job class]] && dispatch_group_wait(((Job *)v)->wait, DISPATCH_TIME_NOW))
+            keep[k] = v;
+    }
+    pipes_old = pipes;
+    pipes = keep;
+    pipes_cool = PIPE_COOL;
 }
 static id<MTLRenderPipelineState> pipeline_mode(Shader *last, u32 width, int tess) {
     // The dictionary copies keys on insertion. Reuse the lookup key on hits.
@@ -2194,6 +2298,13 @@ static id<MTLRenderPipelineState> pipeline_mode(Shader *last, u32 width, int tes
         cache = data;
     }
     id p = pipes[cache];
+    if (!p && pipes_old) {
+        p = pipes_old[cache];
+        if (p) {
+            pipes[cache] = p;
+            [pipes_old removeObjectForKey:cache];
+        }
+    }
     if (p) {
         if (scanning) return nil;
         if (![p isKindOfClass:[Job class]]) {
@@ -2733,6 +2844,14 @@ static void set_object(u32 i, id o) {
     if (!page) {
         if (!o) return;
         g->pages[i / PAGE_SLOTS] = page = [HandlePage new];
+    }
+    if (!scanning && (g->queries.count || g->statistics.count)) {
+        id old = page->slot[i % PAGE_SLOTS];
+        if (old && old != o && [old isKindOfClass:[RState class]] && ((RState *)old)->op == SFC_QUERY) {
+            [g->queries removeObject:old];
+            [g->statistics removeObject:old];
+            [((RState *)old)->parts removeAllObjects];
+        }
     }
     put_slot(page, i % PAGE_SLOTS, o);
 }
@@ -3386,7 +3505,7 @@ static int command_draw(u32 op, const u32 *a, const SfRef *ref, u32 nref) {
         }
         if (q && (q->w[0] == 1 || q->w[0] == 5)) {
             [q->parts removeAllObjects];
-            [g->queries addObject:q];
+            if (![g->queries containsObject:q]) [g->queries addObject:q];
             if (re)
                 end_enc();
         }
@@ -3946,6 +4065,9 @@ static void submit(SfShared *ring, const SfEntry *e) {
     now->fence = e->fence, now->has = !early;
     commit();
     swap_pipelines(0);
+    trim_chunks();
+    trim_pipes();
+    trim_fixed9();
 }
 static int encoding, paused;
 void render_pause(int pause) {
@@ -4007,7 +4129,11 @@ static void *thread(void *x) {
                         LOG(2, "gpu: allocation %u: kind %u, flags %x, format %u, %ux%u, pitch %u, %llu bytes\n", e.a.id, e.a.kind, e.a.flags, e.a.d.format, e.a.d.width, e.a.d.height, e.a.pitch, e.a.size);
                         break;
                     }
-                    case SFE_FREE: [allocs removeObjectForKey:@(e.id)]; break;
+                    case SFE_FREE:
+                        [allocs removeObjectForKey:@(e.id)];
+                        for (NSNumber *k in ctxs)
+                            [ctxs[k]->imports removeIndex:e.id];
+                        break;
                     case SFE_CONTEXT_END:
                         if (g && g->num == e.context)
                             end_enc(), g = nil;
@@ -4827,7 +4953,8 @@ static void render_clear(void) {
     g = nil;
     allocs = [NSMutableDictionary dictionary];
     ctxs = [NSMutableDictionary dictionary];
-    pipes = [NSMutableDictionary dictionary], swaps = nil;
+    pipes = [NSMutableDictionary dictionary], pipes_old = nil, pipes_cool = 0, swaps = nil;
+    fixed9[0] = fixed9[1] = nil;
     chunks = [NSMutableArray array];
     chunk_now = nil;
     now = [Sub new];
@@ -4883,7 +5010,8 @@ static void render_load_setup(void) {
         [allocs removeAllObjects];
         [ctxs removeAllObjects];
         [chunks removeAllObjects];
-        [pipes removeAllObjects], swaps = nil;
+        [pipes removeAllObjects], pipes_old = nil, pipes_cool = 0, swaps = nil;
+        fixed9[0] = fixed9[1] = nil;
         chunk_now = nil;
         forget_commands();
         vis = nil, visn = 0;

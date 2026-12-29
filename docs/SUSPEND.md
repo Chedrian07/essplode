@@ -1,6 +1,6 @@
 # Suspend and resume
 
-Cumpute has two different suspend paths, and they should not be confused:
+Essplode has two different suspend paths, and they should not be confused:
 
 - **Emulator suspend** (`src/suspend.c`, `src/snap.c`) freezes the machine, writes the whole
   emulated machine to a snapshot file and exits with status 5. A new process restores it with
@@ -8,7 +8,7 @@ Cumpute has two different suspend paths, and they should not be confused:
 - **Guest sleep / ACPI S4** is Windows' own hibernation: the `sleep` control command presses the
   ACPI sleep button (with Guest Tools configured, Windows hibernates), Windows writes its memory
   to its own hiberfile on the disk, and the emulator exits with status 4. The next normal start of
-  that disk resumes Windows from its hiberfile. No snapshot file or `-r` is involved. Cumpute's Suspend action
+  that disk resumes Windows from its hiberfile. No snapshot file or `-r` is involved. Essplode's Suspend action
   uses emulator checkpoints in `MACHINE/suspend.sfs` and tracks exit status 5.
 
 See [CONTROL.md](CONTROL.md) for the FIFO commands and `suspend FILE` syntax.
@@ -310,12 +310,12 @@ still pending (see Limits).
   prevents restoring a file that needs a device the current build/config lacks.
 - **Linux has no emulator suspend support yet.** `docs/LINUX.md` notes no suspend; `-r` is
   shared with the Linux initrd option and disambiguated only by the `SFSNAP1\n` magic.
-- **Windows and Cumpute integration is incomplete.** Emulator suspend requires the full Windows
+- **Windows and Essplode integration is incomplete.** Emulator suspend requires the full Windows
   test-copy checklist before you rely on it (historically a malformed ACPI `_S4_`
   experiment caused Automatic Repair in a test copy and was rolled back; the current path leaves
   AML alone). `tests/check_resume.py` covers headless JIT/SMP and firmware attachment, and
   `tools/check/check.sh --suspend` exercises Windows checkpoints. Full Windows guest
-  validation remains pending. Cumpute consumes a managed checkpoint on successful
+  validation remains pending. Essplode consumes a managed checkpoint on successful
   restore before the CPUs run and retains it on failed restore.
 - **ACPI S4 is a different mechanism.** `sleep` (exit 4) relies on Windows' hiberfile and its
   own firmware/ACPI support; it does not use `src/suspend.c`. A disk left hibernated must be

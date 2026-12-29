@@ -1,4 +1,4 @@
-// Installs a test machine with Cumpute's own code, without its window: install NAME SYSTEM ISO [DISK]
+// Installs a test machine with Essplode's own code, without its window: install NAME SYSTEM ISO [DISK]
 // See ../images.sh, which builds and runs this. It ends when the machine has been shut down: 0 when that finished the install.
 import Foundation
 
@@ -16,7 +16,7 @@ DispatchQueue.main.async {
         print("\(a[1]): started")
         var shown = ""
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { timer in
-            if manager.isRunning(machine) { // as Cumpute shows it
+            if manager.isRunning(machine) { // as Essplode shows it
                 let now = manager.installs[machine.id].map(InstallGauge.short) ?? "Running"
                 if now != shown { shown = now; print("\(a[1]): \(Int(ProcessInfo.processInfo.systemUptime - began)) s \(now)") }
                 return

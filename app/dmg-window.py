@@ -10,7 +10,7 @@ import struct
 import sys
 
 WINDOW = (200, 160, 768, 540)  # x, y, width, height with the title bar; the picture is 768x512 points
-ICONS = {"Cumpute.app": (206, 321), "Applications": (566, 321)}  # centers, on the line of the picture's arrow
+ICONS = {"Essplode.app": (206, 321), "Applications": (566, 321)}  # centers, on the line of the picture's arrow
 
 
 def alias(volume, path):

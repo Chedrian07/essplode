@@ -1,6 +1,17 @@
 # Changelog
 
-What changed in Cumpute, newest first.
+What changed in Essplode, newest first. It was called Cumpute until 1.0 Public Beta.
+
+## 1.0 Public Beta 2
+
+- Cumpute is now Essplode, with a new look: glass, a chrome star, and a pane that breaks when you start a machine. Your machines and
+  settings stay as they are.
+- Machines can be dragged to another place in the list, and Essplode remembers the order.
+- Windows 7: the desktop fills the window at every size. Above 2048 pixels wide, part of it stayed black. Needs the new guest
+  tools: choose Install Guest Tools once more.
+- Windows Vista: the microphone records at its full level.
+- 3D programs that run for hours no longer make Essplode use more and more memory.
+- 3D programs that read back depth, or load it from memory, get the right values, stencil included.
 
 ## 1.0 Public Beta (2026-12-28)
 

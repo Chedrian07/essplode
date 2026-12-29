@@ -1,12 +1,12 @@
 #!/bin/sh
-# Builds build/Cumpute.app, a small SwiftUI + AppKit front end for Superfast. --dmg also adds the
-# firmware's variables, insists on build/driver.iso and wraps the app in build/Cumpute.dmg.
+# Builds build/Essplode.app, a small SwiftUI + AppKit front end for Superfast. --dmg also adds the
+# firmware's variables, insists on build/driver.iso and wraps the app in build/Essplode.dmg.
 set -eu
 cd "$(dirname "$0")/.."
 [ -x build/superfast ] || make -s build/superfast
 DMG=
 [ "${1:-}" = --dmg ] && DMG=1
-APP=build/Cumpute.app
+APP=build/Essplode.app
 ICONSET=build/AppIcon.iconset
 rm -rf "$APP" "$ICONSET"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ICONSET"
@@ -15,14 +15,14 @@ SPARKLE=; [ ! -d build/sparkle/Sparkle.framework ] || SPARKLE=build/sparkle
 swiftc ${SPARKLE:+-F $SPARKLE -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks} ${UPDATE_TEST:+-D UPDATE_TEST} \
     -module-cache-path build/ModuleCache -disable-sandbox -O -swift-version 5 -target arm64-apple-macos27.2 app/*.swift \
     -framework AppKit -framework SwiftUI -framework UniformTypeIdentifiers -framework ServiceManagement -framework IOKit -framework AVFoundation \
-    -o "$APP/Contents/MacOS/Cumpute"
+    -o "$APP/Contents/MacOS/Essplode"
 cp build/superfast "$APP/Contents/MacOS/superfast"
 strip -S "$APP/Contents/MacOS/superfast" 2>/dev/null # debug information names the folders of the Mac that built it
 cp app/Info.plist "$APP/Contents/Info.plist"
 # Updates are compared by CFBundleVersion, which has to grow: the number of commits does.
 build=$(git rev-list --count HEAD 2>/dev/null) && /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build" "$APP/Contents/Info.plist"
 sips -z 512 512 app/icon.png --out "$APP/Contents/Resources/icon.png" >/dev/null # the art for the sidebar and the empty screen card
-cp app/mark.png "$APP/Contents/Resources/mark.png" # the pearl C without a background
+cp app/mark.png "$APP/Contents/Resources/mark.png" # the chrome star without a background
 # The icon is app/AppIcon.icon (Icon Composer). macOS 26 and later draw it in the style the user chose: light, dark, clear or tinted;
 # older ones get flat pictures of the light look, which actool adds. actool comes with Xcode, not with the command line tools; without
 # it every macOS shows app/icon.png, the dark look.
@@ -63,7 +63,7 @@ fi
 fi
 FW=${FIRMWARE:-/opt/homebrew/share/qemu}
 code=build/edk2-x86_64-code-cumpute.fd
-# Always the Cumpute-branded firmware (make build/edk2-x86_64-code-cumpute.fd): never the stock TianoCore boot logo.
+# Always the Essplode-branded firmware (make build/edk2-x86_64-code-cumpute.fd): never the stock TianoCore boot logo.
 [ -f "$code" ] || { echo "missing $code: run make build/edk2-x86_64-code-cumpute.fd (or make app)" >&2; exit 1; }
 cp "$code" "$APP/Contents/Resources/edk2-x86_64-code.fd"
 cp LICENSE THIRD-PARTY.md TRADEMARKS.md "$APP/Contents/Resources/" # the GPL asks that its text comes with the program
@@ -121,11 +121,11 @@ codesign --verify --deep --strict "$APP"
 if [ -n "$DMG" ]; then
     vol=
     unmount() { [ -z "$vol" ] || hdiutil detach -quiet "$vol" || { sleep 3; hdiutil detach -quiet -force "$vol"; }; vol=; }
-    clean() { unmount; rm -rf build/dmg build/Cumpute-rw.dmg build/Cumpute-new.dmg build/dmg1x.png; }
+    clean() { unmount; rm -rf build/dmg build/Essplode-rw.dmg build/Essplode-new.dmg build/dmg1x.png; }
     trap clean EXIT; trap 'exit 130' INT; trap 'exit 143' TERM HUP
-    clean; rm -f build/Cumpute.dmg
+    clean; rm -f build/Essplode.dmg
     mkdir -p build/dmg
-    cp -R "$APP" build/dmg/Cumpute.app
+    cp -R "$APP" build/dmg/Essplode.app
     ln -s /Applications build/dmg/Applications
     # The window: the picture for ordinary and Retina screens, and the layout, which has to be written on the volume itself.
     mkdir build/dmg/.background
@@ -143,12 +143,12 @@ function run(a) {
     if (!t.writeToFileAtomically($(a[0] + '/build/dmg/.background/background.tiff'), true)) throw 'no background.tiff';
 }
 JS
-    hdiutil create -quiet -volname Cumpute -fs HFS+ -srcfolder build/dmg -ov -format UDRW build/Cumpute-rw.dmg
-    vol=$(hdiutil attach -nobrowse -noautoopen build/Cumpute-rw.dmg | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)
-    [ -n "$vol" ] || { echo "could not mount build/Cumpute-rw.dmg" >&2; exit 1; }
+    hdiutil create -quiet -volname Essplode -fs HFS+ -srcfolder build/dmg -ov -format UDRW build/Essplode-rw.dmg
+    vol=$(hdiutil attach -nobrowse -noautoopen build/Essplode-rw.dmg | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)
+    [ -n "$vol" ] || { echo "could not mount build/Essplode-rw.dmg" >&2; exit 1; }
     python3 app/dmg-window.py "$vol"
     unmount
-    hdiutil convert -quiet build/Cumpute-rw.dmg -format UDZO -o build/Cumpute-new.dmg
-    [ -z "${SIGN_ID:-}" ] || codesign --force --sign "$SIGN_ID" build/Cumpute-new.dmg
-    mv build/Cumpute-new.dmg build/Cumpute.dmg
+    hdiutil convert -quiet build/Essplode-rw.dmg -format UDZO -o build/Essplode-new.dmg
+    [ -z "${SIGN_ID:-}" ] || codesign --force --sign "$SIGN_ID" build/Essplode-new.dmg
+    mv build/Essplode-new.dmg build/Essplode.dmg
 fi

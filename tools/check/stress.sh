@@ -32,7 +32,7 @@ if [ -n "$long_mins" ]; then
 fi
 case $B in /*) ;; */*) B=$PWD/$B;; *) ;; esac
 cd "$SF" || exit 1
-ps -axo args= | awk '{print $1}' | grep -qE '^(win|win11)/superfast$|Cumpute\.app/Contents/MacOS/superfast$'
+ps -axo args= | grep -qE '^(win|win11)/superfast |^/([^ ]| [^-])*\.app/Contents/MacOS/superfast '
 case $? in
     0) echo "A Windows machine is running: not starting a test VM" >&2; exit 1;;
     1) ;;

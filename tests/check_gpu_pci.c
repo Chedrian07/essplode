@@ -78,7 +78,7 @@ void pc_reset(void) { abort(); }
 void hv_map(CPU *c, u64 pa, u64 size, int kind) {}
 void jit_remap(void) {}
 void audio_start(void) {}
-int hda_xp, hda_mic;
+int hda_xp, hda_mic, hda_vista;
 void hda_reset(CPU *c) {}
 void hda_poll(void) {}
 void hda_mmio(u32 o, void *b, int n, int wr) {}

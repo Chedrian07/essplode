@@ -51,7 +51,7 @@ struct Test {
         running = true; step = 0; problems = 0
         let v = ProcessInfo.processInfo.operatingSystemVersion
         report = """
-        Cumpute chip test \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
+        Essplode chip test \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
         chip: \(sysctl("machdep.cpu.brand_string")), \(sysctl("hw.perflevel0.physicalcpu")) fast and \(sysctl("hw.perflevel1.physicalcpu")) efficient cores, \((UInt64(sysctl("hw.memsize")) ?? 0) >> 30) GB
         model: \(sysctl("hw.model")), macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)
         features: AFP \(sysctl("hw.optional.arm.FEAT_AFP")), LSE2 \(sysctl("hw.optional.arm.FEAT_LSE2")), LRCPC2 \(sysctl("hw.optional.arm.FEAT_LRCPC2")), FlagM2 \(sysctl("hw.optional.arm.FEAT_FlagM2")), SHA256 \(sysctl("hw.optional.arm.FEAT_SHA256")), hypervisor \(sysctl("kern.hv_support"))
@@ -99,8 +99,8 @@ struct Main: View {
     var done: Bool { !r.running && !r.report.isEmpty }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Cumpute chip test").font(.title2.bold())
-            Text("Checks if Cumpute can work on this Mac's chip. It takes a few minutes, changes nothing on your Mac and sends nothing. At the end, copy the report and send it back.")
+            Text("Essplode chip test").font(.title2.bold())
+            Text("Checks if Essplode can work on this Mac's chip. It takes a few minutes, changes nothing on your Mac and sends nothing. At the end, copy the report and send it back.")
                 .fixedSize(horizontal: false, vertical: true)
             if r.running {
                 ProgressView(value: Double(r.step), total: Double(r.tests.count)) { Text("Part \(r.step + 1) of \(r.tests.count): \(r.now)") }
@@ -142,5 +142,5 @@ final class Delegate: NSObject, NSApplicationDelegate {
             exit(r.problems == 0 ? 0 : 1)
         }
     }
-    var body: some Scene { Window("Cumpute chip test", id: "main") { Main() } }
+    var body: some Scene { Window("Essplode chip test", id: "main") { Main() } }
 }

@@ -4,7 +4,7 @@ D=$(dirname "$0"); case $D in /*) ;; *) D=$PWD/$D;; esac
 IMG=${IMG:-$SF/keep/g12.img}; VARS=${VARS:-$SF/keep/g12.fd}; CD=${CD:-$SF/game.iso}; N=$1; B=$2; case $B in /*) ;; */*) B=$PWD/$B;; *) ;; esac
 case $N in ''|*/*|.*) echo "usage: gload.sh NAME BINARY (NAME without /)"; exit 1;; esac
 [ -n "$B" ] || { echo "usage: gload.sh NAME BINARY"; exit 1; }
-ps -axo args= | awk '{print $1}' | grep -qE '^(win|win11)/superfast$|Cumpute\.app/Contents/MacOS/superfast$' && { echo RUNNING; exit 1; }
+ps -axo args= | grep -qE '^(win|win11)/superfast |^/([^ ]| [^-])*\.app/Contents/MacOS/superfast ' && { echo RUNNING; exit 1; }
 cd "$SF" || exit 1
 rm -f build/$N.raw
 (EXTRA="$EXTRA" M=8192 IMG=$IMG VARS=$VARS CD=$CD sh "$D/run.sh" $N $B >/dev/null 2>&1 &)

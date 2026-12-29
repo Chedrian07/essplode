@@ -2,8 +2,8 @@
 @public
     NSData *code;
     Sf9Info info;
-    u32 num;
-    NSMutableDictionary *variants;
+    u32 num, cool;
+    NSMutableDictionary *variants, *variants_old;
 }
 @end
 @implementation Shader9
@@ -112,6 +112,13 @@ static int constants9(int all) {
 static id prepare9f(Shader9 *s, const Sf9Key *k, int now) {
     NSData *key = [NSData dataWithBytes:k length:sizeof *k];
     id have = s->variants[key];
+    if (!have && s->variants_old) {
+        have = s->variants_old[key];
+        if (have) {
+            s->variants[key] = have;
+            [s->variants_old removeObjectForKey:key];
+        }
+    }
     if (have) { guessed += now && [have isKindOfClass:[Job class]]; return have; }
     unforeseen += now;
     char err[160];
@@ -206,13 +213,32 @@ static int textures9(Shader9 *s, Sf9Key *k) {
     return 1;
 }
 
+static Shader9 *fixed9[2];
+static void trim_fixed9(void) { // two generations: active variants stay hot, old ones age out
+    enum { FIXED9_CAP = 2048, FIXED9_COOL = 4096 };
+    for (int i = 0; i < 2; i++) {
+        Shader9 *s = fixed9[i];
+        if (!s) continue;
+        if (s->cool) { s->cool--; continue; }
+        if (s->variants.count < FIXED9_CAP) continue;
+        NSMutableDictionary *keep = [NSMutableDictionary dictionary];
+        for (id k in s->variants_old) {
+            id v = s->variants_old[k];
+            if ([v isKindOfClass:[Job class]] && dispatch_group_wait(((Job *)v)->wait, DISPATCH_TIME_NOW))
+                keep[k] = v;
+        }
+        s->variants_old = s->variants;
+        s->variants = keep;
+        s->cool = FIXED9_COOL;
+    }
+}
+
 static int prepare9(Shader9 **vs, Shader9 **ps, Sf9Key *k) {
-    static Shader9 *fixed[2];
     memcpy(k, g->shadow.key, sizeof g->shadow.key);
     for (int i = 0; i < 2; i++) {
         u32 num = g->shadow.shader[i];
-        if (!num && !fixed[i]) fixed[i] = new9(nil, i);
-        Shader9 *s = num ? typed(num, [Shader9 class]) : fixed[i];
+        if (!num && !fixed9[i]) fixed9[i] = new9(nil, i);
+        Shader9 *s = num ? typed(num, [Shader9 class]) : fixed9[i];
         if (!s || s->info.pixel != i) return 0;
         if (i) *ps = s;
         else *vs = s;

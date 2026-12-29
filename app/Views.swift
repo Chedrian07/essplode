@@ -9,7 +9,7 @@ let discTypes = ["iso", "img", "cdr", "dmg", "udf"].compactMap { UTType(filename
 
 func showErrorAlert(_ error: Error) {
     let alert = NSAlert()
-    alert.messageText = "Cumpute"
+    alert.messageText = "Essplode"
     alert.informativeText = error.localizedDescription
     alert.addButton(withTitle: "OK")
     alert.runModal()
@@ -42,7 +42,7 @@ enum CumputeAccent {
     /// The icon's pearl: pearl -> lavender -> pale cyan.
     static let iridescent = LinearGradient(colors: [Color(red: 0.96, green: 0.94, blue: 0.97), lavender, Color(red: 0.70, green: 0.93, blue: 0.98)],
                                            startPoint: .leading, endPoint: .trailing)
-    /// The pearl C alone, for the sidebar.
+    /// The chrome star alone, without a background.
     static let mark = Bundle.main.url(forResource: "mark", withExtension: "png").flatMap(NSImage.init(contentsOf:)) ?? icon
     /// The same at the size of the sidebar, scaled down once with care: left to the window it comes out rough.
     static let smallMark: NSImage = {
@@ -110,13 +110,14 @@ struct CSection<Content: View>: View {
     }
 }
 
-/// Dark glass with a 1px lavender edge: the selected row in the sidebar and the settings list.
+/// A piece of lavender glass: under the selected row in the sidebar.
 struct GlassSelection: View {
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        RoundedRectangle(cornerRadius: 8)
-            .fill(LinearGradient(colors: [CumputeAccent.glass, CumputeAccent.glass.opacity(0.88)], startPoint: .top, endPoint: .bottom))
-            .overlay(RoundedRectangle(cornerRadius: 8).fill(LinearGradient(colors: [.white.opacity(0.07), .clear], startPoint: .top, endPoint: .center)))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(CumputeAccent.lavender.opacity(0.9), lineWidth: 1))
+        let shape = RoundedRectangle(cornerRadius: 12), dark = scheme == .dark
+        shape.fill(LinearGradient(colors: [LeakColor.selected.opacity(dark ? 0.55 : 0.85), LeakColor.pink.opacity(dark ? 0.42 : 0.50)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.45), .clear], startPoint: .top, endPoint: .center)))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.75 : 0.95), .white.opacity(dark ? 0.14 : 0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
     }
 }
 
@@ -157,14 +158,14 @@ struct MachineScreenCard: View {
         Button(action: onActivate) {
             ZStack {
                 LeakColor.screen
-                if let screenshot {
-                    Image(nsImage: screenshot).resizable().interpolation(.high).scaledToFill()
-                        .grayscale(running ? 0 : 1).brightness(running ? 0 : -0.25)
+                if let picture = screenshot ?? (darkLook == .clean ? nil : StarArt.picture) {
+                    let grey = !running && darkLook == .clean // the other looks have glass over it
+                    Image(nsImage: picture).resizable().interpolation(.high).scaledToFill()
+                        .grayscale(grey ? 1 : 0).brightness(grey ? -0.25 : 0)
                 }
                 if running, let pid = live ?? (shownLive?.id == machine.id ? shownLive?.pid : nil) { LiveScreenView(pid: pid, paused: covered) }
                 if darkLook != .clean {
-                    if installing != nil, running { GeometryReader { geo in LeakColor.liquid.frame(height: geo.size.height * 0.2).offset(y: geo.size.height * 0.8) } } // or the picture shows through the round corners
-                    LeakCover(engine: engine, name: machine.name, detail: detail)
+                    LeakCover(engine: engine, name: machine.name, detail: detail, picture: running ? nil : screenshot ?? StarArt.picture)
                 } else if !running || installing != nil {
                     BlackCover(name: machine.name, detail: detail, level: running ? installing : nil)
                 }
@@ -212,6 +213,7 @@ struct MachineScreenCard: View {
             if let dp = date(ppm), (date(png).map { dp >= $0 } ?? true) { image = ppmImage(ppm) }
             if image == nil, fm.fileExists(atPath: png.path) { image = NSImage(contentsOf: png) }
             image = image.map(ready)
+            if let image { _ = Frost.of(image) } // here, not while the window is drawn
             DispatchQueue.main.async { Self.kept[id] = image; if manager.selectedMachineID == nil || manager.selectedMachineID == id { screenshot = image; dropLive(id) } } // drop a stale result
         }
     }
@@ -307,7 +309,7 @@ extension MachineManager {
     }
 
     /// Put every running machine's window in front of other apps' windows, without taking the keyboard: each is its own process,
-    /// so macOS does not bring them along when Cumpute is opened again.
+    /// so macOS does not bring them along when Essplode is opened again.
     func raiseMachines() {
         for machine in machines where isRunning(machine) { try? sendControl(machine: machine, line: "front") }
     }
@@ -326,7 +328,7 @@ extension MachineManager {
         let id = machine.id
         guard !restartingIDs.contains(id) else { return } // already restarting: a second click or the shortcut
         guard isRunning(machine) else {
-            completion(CumputeError.message("\(machine.name) is not running, so it cannot be restarted."))
+            completion(EssplodeError.message("\(machine.name) is not running, so it cannot be restarted."))
             return
         }
         do {
@@ -360,12 +362,85 @@ extension MachineManager {
             }
             if Date() >= deadline {
                 cancelRestart(id)
-                completion(CumputeError.message("\(machine.name) did not shut down within two minutes, so it was not restarted. Use Turn Off if it is stuck."))
+                completion(EssplodeError.message("\(machine.name) did not shut down within two minutes, so it was not restarted. Use Turn Off if it is stuck."))
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { poll() }
         }
         poll()
+    }
+}
+
+/// A machine dragged to another place in the list. The dragged row follows the pointer and the others glide out of its way; let go,
+/// it glides into its place, and only then the list changes. All offsets come from here, so the rows and the liquid move as one.
+@MainActor final class RowDrag: ObservableObject {
+    @Published private(set) var id: String?
+    @Published private(set) var offsets: [String: CGFloat] = [:]
+    private(set) var held = false // the pointer is down
+    private var ids: [String] = [], from = 0, target = 0, pull: CGFloat = 0
+    private var timer: Timer?
+    var still = false // no motion
+    var moved: ([String: CGFloat]) -> Void = { _ in }
+    var commit: (String, Int) -> Void = { _, _ in }
+
+    func drag(_ row: String, by distance: CGFloat, in list: [String]) {
+        if !held || id != row || ids != list {
+            finish()
+            guard list.count > 1, let i = list.firstIndex(of: row) else { return }
+            id = row; ids = list; from = i; held = true
+        }
+        let step = LeakGeometry.rowStep
+        pull = min(CGFloat(ids.count - 1 - from) * step, max(-CGFloat(from) * step, distance))
+        target = from + Int((pull / step).rounded())
+        tick(0)
+        guard timer == nil, !still else { return }
+        let t = Timer(timeInterval: 1 / 120, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick(1 / 120) } }
+        RunLoop.main.add(t, forMode: .common) // also while the pointer is down
+        timer = t
+    }
+
+    func letGo() {
+        guard held else { return }
+        held = false
+        if still { finish() }
+    }
+
+    /// The gesture was taken away, or the list changed under it: everything back, nothing moved.
+    func cancel() {
+        guard id != nil else { return }
+        clear()
+        moved([:])
+    }
+
+    /// Ends a glide at once, in the new place.
+    private func finish() {
+        guard let row = id else { return }
+        guard !held, target != from else { cancel(); return }
+        let to = target
+        clear()
+        commit(row, to)
+    }
+
+    private func clear() {
+        timer?.invalidate(); timer = nil
+        id = nil; offsets = [:]; held = false
+    }
+
+    private func tick(_ dt: CGFloat) {
+        guard let id else { return }
+        let step = LeakGeometry.rowStep
+        var next: [String: CGFloat] = [:], there = true
+        for (i, row) in ids.enumerated() {
+            var goal: CGFloat = 0
+            if row == id { goal = held ? pull : CGFloat(target - from) * step }
+            else if i > from, i <= target { goal = -step }
+            else if i < from, i >= target { goal = step }
+            var x = offsets[row] ?? 0
+            if still || (row == id && held) || abs(goal - x) < 0.4 { x = goal } else { x += (goal - x) * min(1, dt * 22); there = false }
+            if x != 0 { next[row] = x }
+        }
+        if next != offsets { offsets = next; moved(next) }
+        if there, !held { finish() }
     }
 }
 
@@ -385,6 +460,8 @@ struct ContentView: View {
     @State private var overflows = false // more machines than the list can show
     @FocusState private var listFocused: Bool
     @State private var showFocus = false // the ring, only once the keyboard is used
+    @StateObject private var drag = RowDrag()
+    @GestureState private var pulling = false // goes back by itself when the gesture ends or is taken away
 
     init(manager: MachineManager, engine: LeakEngine = LeakEngine(), panel: LeakPanel? = nil, newOS: String? = nil, settingsPane: SettingsPane = .general,
          selected: String? = nil, more: Bool = false) {
@@ -409,6 +486,8 @@ struct ContentView: View {
             ensureSelection()
             if let id = panel?.machine, !now.contains(where: { $0.id == id }) { exit.ask = nil; panel = nil }
         }
+        .onChange(of: manager.machines.map(\.id)) { _, _ in drag.cancel() }
+        .onChange(of: pulling) { _, now in if !now { DispatchQueue.main.async { if drag.held, !pulling { drag.cancel() } } } }
         .frame(minWidth: 760, minHeight: 540)
         .environment(\.darkLook, look)
     }
@@ -438,8 +517,8 @@ struct ContentView: View {
         let state = LeakState(geometry: g, rows: rows, selected: selection, panel: open, level: selection.flatMap { manager.installs[$0] })
         let tooMany = LeakGeometry.listTop + CGFloat(rows.count) * LeakGeometry.rowStep > size.height - LeakGeometry.listBottom
         return ZStack(alignment: .topLeading) {
-            if black { Color.black } else { LeakColor.ground }
-            LeakClock(engine: engine, title: selectedMachine?.name ?? "Cumpute")
+            if black { Color.black } else { LeakGround() }
+            LeakClock(engine: engine, title: selectedMachine?.name ?? "Essplode")
             if look != .clean { LeakCanvas(engine: engine) }
             sidebar.frame(width: LeakGeometry.sidebar, height: size.height)
                 .offset(x: state.empty ? -LeakGeometry.sidebar : 0)
@@ -451,8 +530,13 @@ struct ContentView: View {
                 PanelStage(engine: engine, look: look, box: panel == .new ? g.tallPanel : g.panel) { content(of: panel) }
                     .id(panel)
             }
+            if look != .clean { BurstLayer(engine: engine) }
         }
-        .onAppear { engine.look = look; engine.update(state) }
+        .onAppear {
+            engine.look = look; engine.update(state)
+            drag.moved = { [engine] in engine.setRowOffsets($0) }
+            drag.commit = { [manager] in manager.moveMachine(id: $0, to: $1) }
+        }
         .onChange(of: tooMany, initial: true) { _, now in overflows = now }
         .onChange(of: look) { _, now in engine.look = now }
         .onChange(of: state) { _, new in engine.update(new) }
@@ -484,8 +568,8 @@ struct ContentView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(nsImage: CumputeAccent.smallMark)
-                Text("Cumpute").font(.system(size: 20, weight: .bold))
+                StarMark(engine: engine, image: CumputeAccent.smallMark).frame(width: 62, height: 50)
+                Text("Essplode").font(.system(size: 20, weight: .bold))
             }
             .padding(.leading, 18)
             .frame(height: LeakGeometry.listTop - 50, alignment: .top)
@@ -495,18 +579,32 @@ struct ContentView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: LeakGeometry.rowStep - LeakGeometry.rowHeight) {
                         ForEach(manager.machines) { machine in
-                            Button { select(machine.id); listFocused = true; showFocus = false } label: {
+                            let place = manager.machines.firstIndex { $0.id == machine.id } ?? 0, lifted = drag.id == machine.id
+                            Button { guard !drag.held else { return }; select(machine.id); listFocused = true; showFocus = false } label: {
                                 MachineRow(machine: machine, running: manager.isRunning(machine), restarting: manager.isRestarting(machine), stopping: manager.stopping[machine.id] != nil, selected: selection == machine.id && panel != .new, focused: showFocus && listFocused && selection == machine.id, installing: manager.installs[machine.id], needsYou: machine.settings.settingUp == true && manager.inside.contains(machine.id))
                             }
                             .buttonStyle(.plain)
                             .id(machine.id)
+                            .shadow(color: .black.opacity(lifted ? 0.25 : 0), radius: 8, y: 4)
+                            .offset(y: drag.offsets[machine.id] ?? 0)
+                            .zIndex(lifted ? 1 : 0)
+                            .highPriorityGesture(DragGesture(minimumDistance: 6, coordinateSpace: .named("machines"))
+                                .updating($pulling) { _, now, _ in now = true }
+                                .onChanged { drag.still = engine.motion == .off; drag.drag(machine.id, by: $0.translation.height, in: manager.machines.map(\.id)) }
+                                .onEnded { _ in drag.letGo() })
                             .accessibilityAddTraits(selection == machine.id && panel != .new ? .isSelected : [])
                             .contextMenu {
                                 Button("Settings…") { open(.settings(machine.id)) }
                                 Button("Show Log") { LogWindows.show(machine: machine) }
+                                Divider()
+                                Button("Move Up") { shift(machine.id, -1, proxy) }.disabled(place == 0)
+                                Button("Move Down") { shift(machine.id, 1, proxy) }.disabled(place == manager.machines.count - 1)
                             }
+                            .accessibilityAction(named: Text("Move Up")) { shift(machine.id, -1, proxy) }
+                            .accessibilityAction(named: Text("Move Down")) { shift(machine.id, 1, proxy) }
                         }
                     }
+                    .coordinateSpace(name: "machines")
                     .padding(.horizontal, 12)
                     .padding(.vertical, 4)
                     .background(ScrollWatch(engine: engine))
@@ -517,15 +615,21 @@ struct ContentView: View {
                 .focused($listFocused)
                 .focusEffectDisabled() // the selected row has its own
                 .onChange(of: listFocused) { _, now in if now, NSApp.currentEvent?.type == .keyDown { showFocus = true } }
+                .onKeyPress(keys: [.upArrow, .downArrow], phases: .down) { press in
+                    guard press.modifiers.isSuperset(of: [.option, .command]), panel != .new, let id = selection else { return .ignored }
+                    showFocus = true
+                    shift(id, press.key == .upArrow ? -1 : 1, proxy)
+                    return .handled
+                }
                 .onMoveCommand { direction in move(direction, proxy) }
             }
             .accessibilityLabel("Machines")
             Button { if panel != .new { open(.new) } } label: {
                 Text("New machine").font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(black && panel != .new ? LeakColor.liquid : LeakColor.ink)
+                    .foregroundStyle(LeakColor.text)
                     .padding(.horizontal, 14)
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                    .background { if panel == .new, look != .black { RoundedRectangle(cornerRadius: 10).fill(LeakColor.selected) } }
+                    .background { if panel == .new, look != .black { GlassSelection() } }
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -534,7 +638,7 @@ struct ContentView: View {
             .padding(.horizontal, 12)
             .frame(height: LeakGeometry.listBottom, alignment: .center)
         }
-        .foregroundStyle(black ? LeakColor.liquid : LeakColor.ink)
+        .foregroundStyle(LeakColor.text)
     }
 
     @ViewBuilder private func content(of panel: LeakPanel) -> some View {
@@ -577,6 +681,14 @@ struct ContentView: View {
         guard manager.machines.indices.contains(next) else { return }
         select(manager.machines[next].id)
         proxy.scrollTo(manager.machines[next].id)
+    }
+
+    /// One place up or down.
+    private func shift(_ id: String, _ by: Int, _ proxy: ScrollViewProxy) {
+        guard let i = manager.machines.firstIndex(where: { $0.id == id }) else { return }
+        drag.cancel()
+        manager.moveMachine(id: id, to: i + by)
+        proxy.scrollTo(id)
     }
 
     private var selectedMachine: Machine? {
@@ -663,10 +775,10 @@ private struct ListEdges: View {
     }
 }
 
-/// A small drop with a mark for the system in it: the version of Windows, a prompt for Linux, a leaf for Haiku.
-struct SystemDrop: View {
+/// A small glass bubble with a mark for the system in it: the version of Windows, a prompt for Linux, a leaf for Haiku.
+struct SystemBubble: View {
     let os: String
-    var light = false // a light drop on black
+    @Environment(\.colorScheme) private var scheme
 
     private var version: String? {
         let s = os.lowercased()
@@ -677,13 +789,10 @@ struct SystemDrop: View {
     var body: some View {
         let s = os.lowercased(), pen = StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
         ZStack(alignment: .topLeading) { // drawn on 30 by 37
-            Path { p in
-                p.move(to: CGPoint(x: 15, y: 1.5))
-                p.addCurve(to: CGPoint(x: 27, y: 23.5), control1: CGPoint(x: 16.5, y: 8.5), control2: CGPoint(x: 27, y: 14))
-                p.addArc(center: CGPoint(x: 15, y: 23.5), radius: 12, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
-                p.addCurve(to: CGPoint(x: 15, y: 1.5), control1: CGPoint(x: 3, y: 14), control2: CGPoint(x: 13.5, y: 8.5))
-            }
-            .fill(light ? LeakColor.liquid : LeakColor.ink)
+            let dark = scheme == .dark
+            Circle().fill(LinearGradient(colors: dark ? [.white.opacity(0.34), LeakColor.selected.opacity(0.22)] : [Color(nsColor: LeakColor.hex(0x3A2F5E)), LeakColor.ink], startPoint: .top, endPoint: .bottom))
+                .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.85), .white.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                .frame(width: 30, height: 30).position(x: 15, y: 23.2)
             if let version {
                 Text(version).font(.system(size: version == "XP" ? 10.5 : version.count == 2 ? 12.5 : 14, weight: .bold)).tracking(version.count == 2 ? -0.4 : 0)
                     .fixedSize()
@@ -706,8 +815,9 @@ struct SystemDrop: View {
                 .stroke(style: pen)
             }
         }
-        .foregroundStyle(light ? Color.black : LeakColor.liquid)
+        .foregroundStyle(LeakColor.white)
         .frame(width: 30, height: 37)
+        .offset(y: -4.7)
         .scaleEffect(0.9)
         .frame(width: 27, height: 33)
         .accessibilityHidden(true)
@@ -728,18 +838,18 @@ struct MachineRow: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            SystemDrop(os: machine.os, light: black && !selected).offset(y: -1.5)
+            SystemBubble(os: machine.os)
             VStack(alignment: .leading, spacing: 1) {
                 Text(machine.name).font(.system(size: 15, weight: .medium)).lineLimit(1).truncationMode(.tail)
-                Text(status).font(.system(size: 12)).lineLimit(1).opacity(black && !selected ? 0.66 : 1)
+                Text(status).font(.system(size: 12)).lineLimit(1).opacity(0.72)
             }
         }
-        .foregroundStyle(black && !selected ? LeakColor.liquid : LeakColor.ink)
+        .foregroundStyle(LeakColor.text)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: LeakGeometry.rowHeight, maxHeight: LeakGeometry.rowHeight, alignment: .leading)
         .background {
-            if selected, darkLook != .black { RoundedRectangle(cornerRadius: 10).fill(LeakColor.selected) } // there the liquid is under it
-            if focused { RoundedRectangle(cornerRadius: 10).strokeBorder(LeakColor.ink, lineWidth: 2) }
+            if selected, darkLook != .black { GlassSelection() } // there the glass is under it
+            if focused { RoundedRectangle(cornerRadius: 10).strokeBorder(LeakColor.text, lineWidth: 2) }
         }
         .contentShape(Rectangle())
         .help(machine.name)

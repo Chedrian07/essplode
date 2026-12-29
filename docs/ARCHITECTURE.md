@@ -624,9 +624,9 @@ handled in the guest tools section; `q35_key`/`q35_mouse`/`q35_point` take `kmu`
 `mu`. The main thread never blocks on `pc_lock` while waiting for guest progress;
 input is queued into PS/2 rings and kicked.
 
-## Cumpute app
+## Essplode app
 
-Files: `app/main.swift`, `app/Models.swift`, `app/Store.swift`, `app/Views.swift`, `app/Leak.swift` (the liquid of the main window),
+Files: `app/main.swift`, `app/Models.swift`, `app/Store.swift`, `app/Views.swift`, `app/Leak.swift` (the glass of the main window),
 `app/build.sh`, `app/Info.plist`.
 
 **Main data flow.** `app/build.sh` compiles the SwiftUI/AppKit sources with `swiftc`
@@ -672,7 +672,7 @@ with `resume refused`/`cannot restore` in `log.txt` shows that line and offers
 Discard Suspended State (also on the machine page; it deletes the file and clears
 the flag). Control commands are written to `ctl`: `power` for Shut Down and
 `suspend <folder>/suspend.sfs` for `MachineManager.suspend`; Force Stop sends SIGTERM
-then SIGKILL after 10 s. Quitting Cumpute suspends each running machine opted into
+then SIGKILL after 10 s. Quitting Essplode suspends each running machine opted into
 `suspendOnQuit` first (with a Quit Now escape); otherwise machines keep running.
 New Machine
 writes `key 39` (space) to `ctl` 20 times, one second apart, in a background queue to
@@ -688,7 +688,7 @@ the New Machine setup/key loop run on global `userInitiated`/background queues, 
 `busyMachineIDs` and an immediate `ensureSnapshotAllowed()` check on the main thread
 preventing concurrent operations; `LogFollower`'s timers run on the main run loop.
 Each running machine is a separate `superfast` process with its own window, so
-closing Cumpute leaves machines running; `runningIDs` is rebuilt from pid files and
+closing Essplode leaves machines running; `runningIDs` is rebuilt from pid files and
 live `Process` objects.
 
 **Locks.** No pthread locks are used in the app; state ownership is the main thread
@@ -703,11 +703,11 @@ Files: `src/suspend.c`, `src/suspend.h`, `src/snap.c`, `src/snap.h`,
 `docs/SUSPEND.md`, device `*_save`/`*_load` hooks.
 
 **Main data flow.** There are two suspend notions: the emulator snapshot described
-here (Cumpute's Suspend: `suspend <folder>/suspend.sfs` over the FIFO, exit 5 marks
+here (Essplode's Suspend: `suspend <folder>/suspend.sfs` over the FIFO, exit 5 marks
 the machine Suspended, the next Start passes `-r` and the checkpoint is single-use)
 and Windows' own ACPI S4 hibernate (the `sleep` control command still presses the
 ACPI sleep button; Windows writes its hiberfile and the process exits with status
-4; Cumpute no longer uses this path — its Feature flag, ACPI-sleep and exit-4
+4; Essplode no longer uses this path — its Feature flag, ACPI-sleep and exit-4
 handling are removed).
 Emulator suspend is `machine_suspend(path)`, called by the control command
 `suspend FILE` or the window's Suspend item (default `disk.img.suspend`). It refuses

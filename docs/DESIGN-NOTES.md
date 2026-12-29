@@ -1,6 +1,6 @@
 # Design notes
 
-Why key parts of Cumpute work the way they do, non-obvious root causes, guest OS quirks, measurements that justify design choices, and approaches that were tried and dropped. For subsystem overviews, see [ARCHITECTURE.md](ARCHITECTURE.md), [USB.md](USB.md), [LINUX.md](LINUX.md), [SUSPEND.md](SUSPEND.md), and [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+Why key parts of Essplode work the way they do, non-obvious root causes, guest OS quirks, measurements that justify design choices, and approaches that were tried and dropped. For subsystem overviews, see [ARCHITECTURE.md](ARCHITECTURE.md), [USB.md](USB.md), [LINUX.md](LINUX.md), [SUSPEND.md](SUSPEND.md), and [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## JIT code cache
 
@@ -57,7 +57,7 @@ Profiling a 23-minute Ubuntu 26.04 install (`-s` on core 0) showed 1.52M slow MM
 
 - **Early-close race on rejected PUTs (`src/dav.c`):** When request headers alone justify a refusal (403/404/405/409/412), `reply_empty()` disables keep-alive and closes immediately so an unread request body is not parsed as the next request. A client that writes headers and body separately and gets descheduled between writes can see `EPIPE` or `ECONNRESET` on the body write even though the error response is already queued. This is expected server behavior; `tests/check_dav.c`'s `rejected_put()` tolerates `EPIPE`/`ECONNRESET` after retrying `EINTR` while keeping headers and ordinary bodies strict.
 - **Live shared folders:** `dav_shares_set()` in `src/dav.c` updates `shares_spec` atomically with a generation counter. Workers check the generation after reading each request's headers and reload their owned snapshot if changed; an explicit empty value stays empty. Live additions via FIFO/menu are capped at 8 folders (startup lists allow 32) and reject the resolved filesystem root or paths overlapping the staging directory.
-- **Persistence:** Cumpute passes `SF_SETTINGS` pointing to `machine.json`; without it, live edits are session-only. `app/Models.swift` honors an explicit empty `shares` array even when a legacy `share` key is present.
+- **Persistence:** Essplode passes `SF_SETTINGS` pointing to `machine.json`; without it, live edits are session-only. `app/Models.swift` honors an explicit empty `shares` array even when a legacy `share` key is present.
 - **Explorer notifications (`src/guest.h`, `src/guest.c`):** Frame type 19 (`GUEST_TYPE_OPEN`) opens a folder on `Z:` or refreshes the drive; the first live addition also sends the type 4 map reply because `sftools.exe` queries once at startup. Components are validated up to 255 UTF-8 bytes, rejecting control characters and DOS device stems even with extensions.
 
 ## Guest tools channel, clipboard images, and drag-out

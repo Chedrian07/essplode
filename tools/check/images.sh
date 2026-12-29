@@ -1,11 +1,11 @@
 #!/bin/sh
-# images.sh NAME SYSTEM ISO [DISK]: installs a test machine from an installer disc, with Cumpute's own code and no window, e.g.
+# images.sh NAME SYSTEM ISO [DISK]: installs a test machine from an installer disc, with Essplode's own code and no window, e.g.
 #   images.sh win11 "Windows 11" ~/Downloads/Win11.iso        images.sh ubuntu Ubuntu ~/Downloads/ubuntu.iso 40g
 # EDITION=Core installs Windows 10 or 11 Home from a disc that also has Pro.
 # images.sh keep NAME [IMAGE]: copies the shut-down machine to $SF/keep/IMAGE.img and .fd, where the checks look for it.
 # The machine is $SF/install/Machines/NAME; its ctl takes the commands of docs/CONTROL.md ("shot FILE" shows the screen).
 # Ubuntu and Fedora install and shut down by themselves (they fetch packages). Windows ends at its desktop: shut it down there.
-# Haiku's Installer has to be clicked through. Nothing here touches the machines in Cumpute.
+# Haiku's Installer has to be clicked through. Nothing here touches the machines in Essplode.
 set -eu
 SF=${SF:-$HOME/Library/Caches/superfast-test}; case $SF in /*) ;; *) SF=$PWD/$SF;; esac
 R=$(cd "$(dirname "$0")/../.." && pwd)
@@ -21,7 +21,7 @@ if [ "${1:-}" = keep ]; then
 fi
 [ $# -ge 3 ] || usage
 plain "$1"
-if ps -axo args= | awk '{print $1}' | grep -qE '^(win|win11)/superfast$|Cumpute\.app/Contents/MacOS/superfast$'; then
+if ps -axo args= | grep -qE '^(win|win11)/superfast |^/([^ ]| [^-])*\.app/Contents/MacOS/superfast '; then
     echo "A machine of yours is running: not starting a test VM" >&2; exit 1
 fi
 # The app's code looks for all of these beside the program. They are renamed into place: other installs may be using the old ones.

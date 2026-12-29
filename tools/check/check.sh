@@ -28,7 +28,7 @@ done
 [ "$mode" != suspend3d ] || [ "$do_cd" = 0 ] || usage
 case $B in /*) ;; */*) B=$PWD/$B;; *) ;; esac
 cd "$SF" || exit 1
-ps -axo args= | awk '{print $1}' | grep -qE '^(win|win11)/superfast$|Cumpute\.app/Contents/MacOS/superfast$'
+ps -axo args= | grep -qE '^(win|win11)/superfast |^/([^ ]| [^-])*\.app/Contents/MacOS/superfast '
 case $? in
     0) echo "A Windows machine is running: not starting a test VM" >&2; exit 1;;
     1) ;;
@@ -289,7 +289,8 @@ elif [ "$mode" = suspend ]; then
 else
   echo quit > $C; sleep 6; pkill -9 -f -- "-d win/$N.img"
 fi
-if [ "${GFX:-0}" = 1 ] && [ "${WIN7:-0}" != 1 ]; then
+if [ "${GFX:-0}" = 1 ] && [ "${WIN7:-0}" != 1 ] && [ ! -f "${GAME_IMG:-$SF/keep/g12.img}" ]; then echo "3D: Lil Gator skipped (no image ${GAME_IMG:-$SF/keep/g12.img})"
+elif [ "${GFX:-0}" = 1 ] && [ "${WIN7:-0}" != 1 ]; then
 g=$(EXTRA="$EXTRA" IMG=${GAME_IMG:-$SF/keep/g12.img} VARS=${GAME_VARS:-$SF/keep/g12.fd} sh "$D/gload.sh" ${N}g "$B" | grep "title after"); [ -n "$g" ] && r "3D ($g)" PASS || r 3D FAIL
 else echo "3D: Lil Gator skipped (GFX=1 runs it, except on Windows 7)"; fi
 [ $ok = 1 ] && echo "ALL PASS$xs" || { echo "SOMETHING FAILED$xs"; exit 1; }

@@ -148,7 +148,7 @@ public class SfMic {
             int next = 0;
 
             while (ms.Length < wantBytes && sw.ElapsedMilliseconds < 12000) {
-                ev.WaitOne(200);
+                ev.WaitOne(200, false);
                 for (int k = 0; k < nbufs; k++) {
                     WAVEHDR h = (WAVEHDR)Marshal.PtrToStructure(hdrPtrs[next], typeof(WAVEHDR));
                     if ((h.dwFlags & WHDR_DONE) == 0) {

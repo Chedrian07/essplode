@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds "Cumpute Chip Test.app": the emulator's tests for a Mac whose chip nobody has tried yet (M1 to M3 have no FEAT_AFP).
+# Builds "Essplode Chip Test.app": the emulator's tests for a Mac whose chip nobody has tried yet (M1 to M3 have no FEAT_AFP).
 #   sh tools/chiptest/build.sh OUTDIR        SIGN_ID=... signs it with that identity instead of ad hoc
 # It is built from the last commit, for macOS 15 and later, in a copy of its own.
 set -e
@@ -13,7 +13,7 @@ rev=$(git rev-parse --short HEAD)
 git archive HEAD | tar -x -C "$src"
 cd "$src"
 make -j8 MACOSX_DEPLOYMENT_TARGET=15.0 build/superfast build/check_jit build/sys.x86 build/smp.x86 build/bench.x86 > make.log 2>&1 || { tail -20 make.log >&2; exit 1; }
-app="$out/Cumpute Chip Test.app"
+app="$out/Essplode Chip Test.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/tests"
 cp build/superfast build/check_jit build/sys.x86 build/smp.x86 build/bench.x86 "$app/Contents/Resources/tests/"
@@ -23,7 +23,7 @@ cat > "$app/Contents/Info.plist" <<P
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>limited.cum.cumpute.chiptest</string>
-<key>CFBundleName</key><string>Cumpute Chip Test</string>
+<key>CFBundleName</key><string>Essplode Chip Test</string>
 <key>CFBundleExecutable</key><string>ChipTest</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$rev</string>
@@ -42,5 +42,5 @@ for f in sys smp bench; do # the guest programs are Mach-O files too, and Apple'
 done
 codesign -f -s "${SIGN_ID:--}" -o runtime $stamp "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" "$out/Cumpute-Chip-Test.zip"
+ditto -c -k --keepParent "$app" "$out/Essplode-Chip-Test.zip"
 echo "$app"

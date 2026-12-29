@@ -11,7 +11,7 @@ contains a deliberate 0.5 s wait, so its number is mostly that wait.
 
 ## 2026-12-19
 
-Apple M4 Max, macOS 27.3, Cumpute 62f987d:
+Apple M4 Max, macOS 27.3, Essplode 62f987d:
 
 | guest | median (s) | run 1 | run 2 | run 3 |
 | --- | ---: | ---: | ---: | ---: |
@@ -34,7 +34,7 @@ try the script, and the table then says that it is not for publishing.
 
 ## Against QEMU
 
-`python3 tools/perf/vs.py 3` times the same Windows 11 disk in Cumpute and in QEMU's translator (TCG): the start, common programs
+`python3 tools/perf/vs.py 3` times the same Windows 11 disk in Essplode and in QEMU's translator (TCG): the start, common programs
 and the steps of `work.sh`, with the same firmware, cores, memory and disk type, without a network, in turns. It writes
 `build/vs.md`. Windows times its own steps; the script prints its clock beside the Mac's. The head of the script says what the
 disk needs. Things to say beside the numbers: QEMU runs a copy that has started there twice before, and without a UEFI variables

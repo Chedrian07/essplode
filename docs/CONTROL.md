@@ -2,7 +2,7 @@
 
 For firmware and bare Mach-O guests, `superfast` reads commands on stdin, one per line (`src/control.c`,
 `control_loop`); with `-k` (a Linux kernel) stdin is guest serial instead, so this channel is unavailable there.
-`windows.sh` connects stdin to the fifo `build/ctl` (or `build/ctl-<VM>` for another machine), and the Cumpute
+`windows.sh` connects stdin to the fifo `build/ctl` (or `build/ctl-<VM>` for another machine), and the Essplode
 app connects `MACHINE/ctl`. From another shell:
 
     echo 'shot desktop.ppm' > build/ctl
@@ -64,12 +64,12 @@ it says a file or nothing), and an example.
 - **Example:** `echo 'sound last-minute.wav' > build/ctl`
 
 ### `front`
-- **Arguments:** None. Puts the machine's window in front of other apps' windows without taking the keyboard. A minimized or full-screen window stays as it is. Cumpute sends it to every running machine when it is opened again.
+- **Arguments:** None. Puts the machine's window in front of other apps' windows without taking the keyboard. A minimized or full-screen window stays as it is. Essplode sends it to every running machine when it is opened again.
 - **Output:** Nothing.
 - **Example:** `echo front > build/ctl`
 
 ### `show`
-- **Arguments:** None. Opens the machine's window if it has not opened yet, else brings it forward (out of the Dock too), and gives it the keyboard. With `SF_INSIDE=1` a machine starts without opening its window; Cumpute does that while a system is being installed, and shows the screen in its own window. A click on the machine's Dock icon and switching to it with Command-Tab open it as well.
+- **Arguments:** None. Opens the machine's window if it has not opened yet, else brings it forward (out of the Dock too), and gives it the keyboard. With `SF_INSIDE=1` a machine starts without opening its window; Essplode does that while a system is being installed, and shows the screen in its own window. A click on the machine's Dock icon and switching to it with Command-Tab open it as well.
 - **Output:** Nothing.
 - **Example:** `echo show > build/ctl`
 
@@ -140,7 +140,7 @@ it says a file or nothing), and an example.
 
 ### `share add PATH`
 - **Arguments:** An existing Mac directory. The rest of the line is the path, including spaces. Symlinks are resolved. Duplicate paths, /, drop staging and its ancestors and descendants, colons and additions beyond eight active shares are refused.
-- **Output:** Errors on stderr. The next DAV request sees the change, including on a reused connection. With multiple shares, Z:\ lists one folder per name. Cumpute sets `SF_SETTINGS` to machine.json so successful edits persist. A missing or unreadable settings file produces a warning and the change lasts for this run only.
+- **Output:** Errors on stderr. The next DAV request sees the change, including on a reused connection. With multiple shares, Z:\ lists one folder per name. Essplode sets `SF_SETTINGS` to machine.json so successful edits persist. A missing or unreadable settings file produces a warning and the change lasts for this run only.
 - **Example:** `echo 'share add /Users/Shared/My Docs' > build/ctl`
 
 ### `share remove NAME`
@@ -180,7 +180,7 @@ The integer totals `disk_read_bytes` and `disk_write_bytes` count completed gues
 - **Output:** Whether the guest has a driver on that controller, on stderr.
 - **Example:** `echo 'pad 1 a+up 0 32767' > build/ctl`
 
-The primary drive on AHCI port 1 takes `-c PATH` or `CD=PATH` (`-c` wins). Set nonempty `CD2`, `CD3` and `CD4` paths independently at launch to attach drives on ports 2, 5 and 6. Disk ports remain 0, 3 and 4. An absent drive returns a device error on insert or eject. Eject leaves the drive connected. Cumpute reads `cd3` and `cd4` from machine.json, resolving relative paths from the machine folder.
+The primary drive on AHCI port 1 takes `-c PATH` or `CD=PATH` (`-c` wins). Set nonempty `CD2`, `CD3` and `CD4` paths independently at launch to attach drives on ports 2, 5 and 6. Disk ports remain 0, 3 and 4. An absent drive returns a device error on insert or eject. Eject leaves the drive connected. Essplode reads `cd3` and `cd4` from machine.json, resolving relative paths from the machine folder.
 
 ### `cd insert PATH`
 - **Arguments:** The subcommand `insert`, then `PATH`, the rest of the line including spaces (use an absolute host path without quotes). `PATH` must be a regular file of at least 2048 bytes; it is opened read-only and replaces the first CD drive's image. Other drives are unaffected.
@@ -244,7 +244,7 @@ The primary drive on AHCI port 1 takes `-c PATH` or `CD=PATH` (`-c` wins). Set n
 ## Suspending and resuming
 
 Send `echo 'suspend /absolute/path/session.snap' > build/ctl` and wait for exit status 5.
-The standalone guest window uses the disk path with `.suspend` appended. Cumpute sets
+The standalone guest window uses the disk path with `.suspend` appended. Essplode sets
 `CUMPUTE_SUSPEND_FILE` to the machine's `suspend.sfs` so both Suspend buttons target the same file.
 Only a successful restore of that exact managed path consumes it. Standalone `-r` keeps the input file.
 A failed save reports the error on stderr and leaves the machine running.

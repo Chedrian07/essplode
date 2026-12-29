@@ -224,9 +224,161 @@ static void check_handle_limit(void) {
     g = nil;
 }
 
+static void check_query_leaks(void) {
+    g = [Ctx new];
+    g->queries = [NSMutableArray array];
+    u32 qocc[2] = {10, 1}, qstat[2] = {11, 6}, h10 = 10, h11 = 11;
+    assert(command(SFC_QUERY, qocc, 2, NULL, 0));
+    assert(command(SFC_QUERY, qstat, 2, NULL, 0));
+    RState *qo = state(10, SFC_QUERY), *qs = state(11, SFC_QUERY);
+    assert(qo && qs);
+    // Repeated SFC_BEGIN on the same occlusion query must not duplicate it.
+    assert(command(SFC_BEGIN, &h10, 1, NULL, 0));
+    assert(command(SFC_BEGIN, &h10, 1, NULL, 0));
+    assert(g->queries.count == 1);
+    [qo->parts addObject:@1];
+    // SFC_DESTROY removes a running occlusion query and clears its parts.
+    assert(command(SFC_DESTROY, &h10, 1, NULL, 0));
+    assert(g->queries.count == 0 && qo->parts.count == 0);
+    // Replacing a handle via set_object also stops running occlusion and statistics queries.
+    assert(command(SFC_QUERY, qocc, 2, NULL, 0));
+    qo = state(10, SFC_QUERY);
+    assert(command(SFC_BEGIN, &h10, 1, NULL, 0));
+    assert(command(SFC_BEGIN, &h11, 1, NULL, 0));
+    assert(g->queries.count == 1 && g->statistics.count == 1);
+    [qo->parts addObject:@1];
+    [qs->parts addObject:@1];
+    set_object(10, [Res new]);
+    set_object(11, [Res new]);
+    assert(g->queries.count == 0 && g->statistics.count == 0 && qo->parts.count == 0 && qs->parts.count == 0);
+    g = nil;
+}
+
+static void check_trim_pipes(void) {
+    g = [Ctx new];
+    ctxs = [@{@1:g} mutableCopy];
+    pipes = [NSMutableDictionary dictionary];
+    pipes_old = [NSMutableDictionary dictionary];
+    pipes_cool = 0;
+    Shader *vs = [Shader new];
+    vs->stage = SM_VS, vs->num = ++nums, vs->var = [NSMutableDictionary dictionary];
+    g->sh[SM_VS] = vs;
+    g->topo = 4;
+    // Compiling job in pipes_old must survive rotation.
+    Job *busy_job = [Job new];
+    busy_job->wait = dispatch_group_create();
+    dispatch_group_enter(busy_job->wait);
+    PKey *jkey = [PKey new];
+    jkey->k.vs = 999999;
+    pipes_old[jkey] = busy_job;
+    pipes_old[@(1)] = [NSObject new];
+    // Fill pipes to PIPE_CAP (8192) including a warm pipeline we will look up after rotation.
+    PKey *hot = [PKey new];
+    hot->k.vs = vs->num, hot->k.layout = ~0u, hot->k.tclass = 3;
+    id sentinel = [NSObject new];
+    pipes[hot] = sentinel;
+    for (u32 i = 1; i < 8192; i++) {
+        PKey *k = [PKey new];
+        k->k.vs = 100000 + i;
+        pipes[k] = sentinel;
+    }
+    trim_pipes();
+    assert(pipes.count == 1 && pipes[jkey] == busy_job);
+    assert(pipes_old.count == 8192 && pipes_old[hot] == sentinel && !pipes_old[@(1)]);
+    // Warm hit promotes from pipes_old back into pipes.
+    assert((id)pipeline(vs, 3) == sentinel);
+    assert(pipes[hot] == sentinel && !pipes_old[hot]);
+    // Hysteresis: exceeding the cap again must not rotate during cooldown.
+    for (u32 i = 0; i < 8192; i++) {
+        PKey *k = [PKey new];
+        k->k.vs = 200000 + i;
+        pipes[k] = sentinel;
+    }
+    NSUInteger over = pipes.count;
+    for (int i = 0; i < 4096; i++) trim_pipes();
+    assert(pipes.count == over && pipes_old.count == 8191);
+    trim_pipes();
+    assert(pipes.count == 0 && pipes_old.count == over);
+    dispatch_group_leave(busy_job->wait);
+    pipes = [NSMutableDictionary dictionary], pipes_old = nil, pipes_cool = 0, g = nil, ctxs = nil;
+}
+
+static void check_trim_chunks(void) {
+    chunks = [NSMutableArray array];
+    chunk_now = nil;
+    done = 10;
+    Chunk *c[7];
+    for (int i = 0; i < 7; i++) {
+        c[i] = [Chunk new];
+        c[i]->use = 5;
+        [chunks addObject:c[i]];
+    }
+    chunk_now = c[0]; // active current chunk
+    c[1]->live = 1;   // pinned by a live store
+    c[2]->use = 11;   // still in use by GPU (use > done)
+    // c[3..6] are 4 idle chunks (<= CHUNK_KEEP): none freed.
+    for (int i = 0; i < 150; i++) trim_chunks();
+    assert(chunks.count == 7);
+    // Add 2 more idle chunks (6 idle total -> 2 excess).
+    Chunk *extra0 = [Chunk new], *extra1 = [Chunk new];
+    extra0->use = 5, extra1->use = 5;
+    [chunks addObject:extra0];
+    [chunks addObject:extra1];
+    for (int i = 0; i < 127; i++) trim_chunks();
+    assert(chunks.count == 9);
+    trim_chunks();
+    assert(chunks.count == 7 && ![chunks containsObject:extra0] && ![chunks containsObject:extra1]);
+    chunks = nil, chunk_now = nil;
+}
+
+static void check_trim_fixed9(void) {
+    Shader9 *s = [Shader9 new];
+    s->variants = [NSMutableDictionary dictionary];
+    s->variants_old = [NSMutableDictionary dictionary];
+    fixed9[0] = s, fixed9[1] = nil;
+    Job *busy_job = [Job new];
+    busy_job->wait = dispatch_group_create();
+    dispatch_group_enter(busy_job->wait);
+    Sf9Key jk = {0};
+    jk.targets = 255;
+    NSData *jdata = [NSData dataWithBytes:&jk length:sizeof jk];
+    s->variants_old[jdata] = busy_job;
+    Sf9Key wk = {0};
+    wk.targets = 1;
+    id sentinel = [NSObject new];
+    s->variants[[NSData dataWithBytes:&wk length:sizeof wk]] = sentinel;
+    for (u32 i = 1; i < 2048; i++) {
+        Sf9Key k = {0};
+        k.missing[0] = (u16)i;
+        s->variants[[NSData dataWithBytes:&k length:sizeof k]] = sentinel;
+    }
+    trim_fixed9();
+    assert(s->variants.count == 1 && s->variants[jdata] == busy_job);
+    assert(s->variants_old.count == 2048);
+    assert(prepare9f(s, &wk, 0) == sentinel);
+    assert(s->variants.count == 2 && s->variants_old.count == 2047);
+    // Hysteresis: exceeding the cap again must not rotate during cooldown.
+    for (u32 i = 0; i < 2048; i++) {
+        Sf9Key k = {0};
+        k.missing[1] = (u16)(i + 1);
+        s->variants[[NSData dataWithBytes:&k length:sizeof k]] = sentinel;
+    }
+    NSUInteger over = s->variants.count;
+    for (int i = 0; i < 4096; i++) trim_fixed9();
+    assert(s->variants.count == over && s->variants_old.count == 2047);
+    trim_fixed9();
+    assert(s->variants.count == 0 && s->variants_old.count == over);
+    dispatch_group_leave(busy_job->wait);
+    fixed9[0] = nil;
+}
+
 int main(void) {
     check_rotate();
     check_handle_limit();
+    check_query_leaks();
+    check_trim_pipes();
+    check_trim_chunks();
+    check_trim_fixed9();
     @autoreleasepool {
         check_load_counters();
         check_preflight();

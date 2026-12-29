@@ -1,34 +1,34 @@
-# Cumpute User Guide
+# Essplode User Guide
 
-Cumpute runs Windows, Linux and Haiku on an Apple Silicon Mac, each in its own
+Essplode runs Windows, Linux and Haiku on an Apple Silicon Mac, each in its own
 window. This guide explains how to create a machine, install a system, and use
 the everyday features: guest tools, shared folders, the clipboard, drag and
 drop, CDs and extra disks, snapshots, suspend and resume, settings, updates and
 keyboard shortcuts.
 
-If you build Cumpute from this repository, `make app` produces
-`build/Cumpute.app`, and `make dmg` puts it in a disk image,
-`build/Cumpute.dmg`. All you need is a Mac with Apple silicon (macOS 27.2
+If you build Essplode from this repository, `make app` produces
+`build/Essplode.app`, and `make dmg` puts it in a disk image,
+`build/Essplode.dmg`. All you need is a Mac with Apple silicon (macOS 27.2
 or later) and an installer disc image (ISO) when you create a new machine.
 
 ### Which Macs have been tested
 
-Cumpute is made for every Mac with Apple silicon, but it is a beta, and not every
+Essplode is made for every Mac with Apple silicon, but it is a beta, and not every
 one of them has been tried:
 
 | Mac | Tested |
 |---|---|
-| M4 family | Yes: Cumpute is developed on an M4 Max with macOS 27.3 |
+| M4 family | Yes: Essplode is developed on an M4 Max with macOS 27.3 |
 | M1, M2 | The emulator's own tests pass (M1 on macOS 27.3, M2 on macOS 27.2). Whole systems, 3D, sound and network have not been tried there |
 | M3 and M5 families, MacBook Neo | Not yet. They should work |
 
 The M1 and M2, and probably the M3, lack a feature (FEAT_AFP) that the M4 has, so
-some programs that calculate a lot with fractions run slower there. Cumpute asks
+some programs that calculate a lot with fractions run slower there. Essplode asks
 the chip. On a Mac with 8 GB of memory a machine gets at most 6 GB, and Windows
 11 may feel slow. If something does not work on your Mac, **Help → Report a
 Problem…** starts an email to us.
 
-## The Cumpute window
+## The Essplode window
 
 The list on the left shows your machines and whether each is **Running**,
 **Installing**, **Suspended** (see [Suspend and resume](#suspend-and-resume)) or **Stopped**.
@@ -54,41 +54,43 @@ framed while it runs. The buttons are under the screen:
   [Install Guest Tools](#install-guest-tools)).
 
 A panel closes with its own buttons, with Escape, or when you select another
-machine. When Settings has changes that are not saved, Cumpute asks first.
+machine. When Settings has changes that are not saved, Essplode asks first.
 
-Right-clicking a machine in the list offers **Settings…** and **Show Log**.
+Right-clicking a machine in the list offers **Settings…**, **Show Log**, **Move
+Up** and **Move Down**. You can also drag a machine to another place in the
+list. Essplode remembers the order.
 
 **View → Dark Mode** picks how the window looks while the Mac is in dark mode:
-**Cream Sidebar**, **Black with Liquid** or **All Black**. **View → Liquid
+**Night Glass**, **Black Glass** or **All Black**. **View → Glass
 Motion** turns the movement down or off.
 
 **Delete Machine…** moves the machine folder and its disk to the Trash. Only
-machines Cumpute created can be deleted or duplicated this way, and only while
+machines Essplode created can be deleted or duplicated this way, and only while
 stopped. The repository's own `win` (Windows 10) and `win11` (Windows 11)
-machines, when present, are listed too, but Cumpute never moves or deletes
+machines, when present, are listed too, but Essplode never moves or deletes
 them.
 
-Closing the Cumpute window, or quitting Cumpute, leaves running machines open,
+Closing the Essplode window, or quitting Essplode, leaves running machines open,
 unless **Suspend on quit** is turned on in that machine's Startup settings.
-Each machine is its own program with its own window. To bring the Cumpute
-window back, click its Dock icon or choose **Window → Show Cumpute Window**
+Each machine is its own program with its own window. To bring the Essplode
+window back, click its Dock icon or choose **Window → Show Essplode Window**
 (⌘0).
 
-**Help → Report a Problem…** starts an email to support@cum.limited with the
-versions of Cumpute and macOS and your Mac's model filled in.
+**Help → Report a Problem…** starts an email to hello@essplode.app with the
+versions of Essplode and macOS and your Mac's model filled in.
 
-**Library…** at the bottom of the machine list shows the folder where Cumpute
+**Library…** at the bottom of the machine list shows the folder where Essplode
 keeps its machines, and offers **Show in Finder**.
 
 ## Create a new machine
 
 Click **New machine** below the list (or choose **File → New Machine…**, ⌘N).
 Drop an installer disc image onto the panel or click
-**Choose…** to pick one. Cumpute reads the disc and selects the matching
+**Choose…** to pick one. Essplode reads the disc and selects the matching
 **System** automatically (for Windows 10 and 11 it keeps your choice). While you
 have no machines yet, you can drop the disc image anywhere in the window.
 
-Get the 64-bit PC version of an installer, called x64, x86-64 or amd64. Cumpute
+Get the 64-bit PC version of an installer, called x64, x86-64 or amd64. Essplode
 runs PC systems, so discs for ARM computers (arm64, aarch64) are refused.
 
 - **System** — **Windows 11**, **Windows 10**, **Windows 7**, **Windows Vista**,
@@ -103,7 +105,7 @@ runs PC systems, so discs for ARM computers (arm64, aarch64) are refused.
 
 What to expect for each system:
 
-- **Windows 11 and Windows 10** — Cumpute suggests the newest matching ISO in
+- **Windows 11 and Windows 10** — Essplode suggests the newest matching ISO in
   your Downloads folder. Windows 11's TPM, Secure Boot, CPU and memory checks
   are bypassed. Setup runs without questions, creates a local account with no
   password, and installs the Guest Tools. When the disc has both Home and Pro,
@@ -119,24 +121,24 @@ What to expect for each system:
   no 3D driver, no suspend, one disk, one CD drive and no USB.
 - **Ubuntu and Fedora** — Fedora Workstation Live only. Installs unattended
   with the Guest Tools and automatic sign-in.
-- **Haiku** — interactive installer. Cumpute prepares the disk with the disc's
+- **Haiku** — interactive installer. Essplode prepares the disk with the disc's
   EFI partition and a volume named `Haiku`. Choose **Install Haiku**, pick the
   disk named `Haiku`, and click **Begin**. Restart when done, then run
   **Install Guest Tools**.
 
-Click **Create**. Cumpute creates the machine folder, prepares the disk and
+Click **Create**. Essplode creates the machine folder, prepares the disk and
 firmware, and starts the machine. If anything goes wrong, read the log
 with **More → Show Log**.
 
-While the system is being installed, the machine stays inside Cumpute's window:
+While the system is being installed, the machine stays inside Essplode's window:
 you see its screen live there, and nothing opens by itself. **Open Setup** opens
 the machine's own window, where you can use the mouse and keyboard; it then stays
 open. Windows XP and Haiku ask questions during setup, so the list says **Setup
-needs you** until you open it. If Cumpute is closed, click the machine's icon in
+needs you** until you open it. If Essplode is closed, click the machine's icon in
 the Dock.
 
 The list and the page also say about how far it
-is, and the liquid in the picture rises with it. Installers do not tell Cumpute
+is, and the glass over the picture rises with it. Installers do not tell Essplode
 how far they are, so this is an estimate: first from how much has been written
 to the disk, then from the time that the rest usually takes. You can keep using
 your Mac meanwhile. **Stop** asks first, because it breaks the installation off;
@@ -147,7 +149,7 @@ the installer disc stays in the machine, and the next start begins again from it
 The Guest Tools are a small package installed inside the guest. They add the
 graphics driver (on Windows), shared folders, clipboard sync, drag and drop,
 pointer placement and a screen that follows the window. Machines installed by
-Cumpute for Windows 11, 10, 7, Vista, Ubuntu and Fedora already have them. To
+Essplode for Windows 11, 10, 7, Vista, Ubuntu and Fedora already have them. To
 install or update them on any machine:
 
 1. Click **Install Guest Tools** under the machine's screen or in **More** (or choose
@@ -176,7 +178,7 @@ Setup also raises the graphics hang timeout to 60 seconds so shader compilation
 does not reset the driver. To remove the Windows driver, run `remove.cmd` from
 the same disc as administrator and restart.
 
-If Cumpute says that this copy is incomplete, download it again. If you built
+If Essplode says that this copy is incomplete, download it again. If you built
 it yourself, make the tools disc first (`sh drv/cd.sh`), then run `make app`.
 
 ## The guest window
@@ -243,7 +245,7 @@ installed.
 
 ## Drag and drop
 
-Drag files or folders from Finder onto the guest window and drop them. Cumpute
+Drag files or folders from Finder onto the guest window and drop them. Essplode
 copies them privately and the guest puts its own copies in the folder window
 under the drop point (or on the Desktop). Your originals are not moved.
 
@@ -277,7 +279,7 @@ Click **Snapshots** under the machine's screen. The newest is at the top.
 
 - **Take snapshot** asks for a name and clones the disk into the machine's
   `snapshots` folder.
-- **Restore** replaces the current disk with the snapshot. Cumpute first saves
+- **Restore** replaces the current disk with the snapshot. Essplode first saves
   the current disk as an automatic snapshot, and discards any suspended state.
 - **Delete** removes a snapshot (with a confirmation).
 
@@ -287,7 +289,7 @@ backup. Copy the machine folder somewhere else while it is off for a backup.
 ## Suspend and resume
 
 Click **Suspend** under the machine's screen (or **Machine → Suspend**, ⌃⌘P, or **Suspend**
-in the guest window's app menu or close dialog). Cumpute saves the running
+in the guest window's app menu or close dialog). Essplode saves the running
 machine's memory and state to `suspend.sfs` in the machine folder and stops it.
 The list then says **Suspended**.
 
@@ -299,10 +301,10 @@ Later, click **Resume** to pick up exactly where you left off.
   on the same hardware. To change them, resume and shut down, or choose
   **More → Discard Suspended State** (unsaved work in memory is lost).
 - A suspended machine resumes once and removes `suspend.sfs`. If resuming
-  fails, Cumpute shows an alert offering **Discard Suspended State**.
+  fails, Essplode shows an alert offering **Discard Suspended State**.
 - The file contains the guest's memory, so protect it like the disk itself.
 
-Windows' own Sleep/hibernation (ACPI S4) is separate from Cumpute's Suspend:
+Windows' own Sleep/hibernation (ACPI S4) is separate from Essplode's Suspend:
 it saves memory into the guest's disk and stops, and the next normal start
 resumes from the disk. For the command-line checkpoint format and `-r FILE`,
 see [SUSPEND.md](SUSPEND.md).
@@ -387,10 +389,10 @@ other settings apply when the machine is off.
 
 ### Startup
 
-- **Start this machine when I log in** — launches Cumpute at login and starts
+- **Start this machine when I log in** — launches Essplode at login and starts
   this machine.
 - **Suspend on quit** (not on Windows XP x64) — suspends this machine when you
-  quit Cumpute while it is running.
+  quit Essplode while it is running.
 - **Keyboard** — **Mac shortcuts** (⌘C/⌘V act as Ctrl+C/Ctrl+V) or **PC keys**.
 - **Release the pointer with** — default Control + Option.
 - **Capture mouse and keyboard automatically** — when on, clicking captures the
@@ -399,23 +401,24 @@ other settings apply when the machine is off.
 
 ## Updates
 
-When built with Sparkle and configured with a signed feed, Cumpute checks for
-updates automatically and adds **Check for Updates…** to the **Cumpute** menu.
+When built with Sparkle and configured with a signed feed, Essplode checks for
+updates automatically and adds **Check for Updates…** to the **Essplode** menu.
 It asks before installing an update, and waits until no machine is running
 before relaunching.
 
 ## Keyboard shortcuts
 
-### In Cumpute
+### In Essplode
 
 | Keys | Action |
 |---|---|
 | ⌘N | New Machine |
-| ⌘W | Close the Cumpute window (machines keep running) |
-| ⌘Q | Quit Cumpute (machines keep running unless Suspend on quit is on) |
-| ⌘H | Hide Cumpute |
-| ⌘M | Minimize the Cumpute window |
-| ⌘0 | Show Cumpute Window |
+| ⌘W | Close the Essplode window (machines keep running) |
+| ⌘Q | Quit Essplode (machines keep running unless Suspend on quit is on) |
+| ⌘H | Hide Essplode |
+| ⌘M | Minimize the Essplode window |
+| ⌘0 | Show Essplode Window |
+| ⌥⌘↑ / ⌥⌘↓ | Move the selected machine up or down in the list |
 | ⌃⌘S | Start |
 | ⌃⌘R | Restart |
 | ⌃⌘P | Suspend |
@@ -430,7 +433,7 @@ before relaunching.
 |---|---|
 | ⌘ + letter (with Mac shortcuts) | The same key with Ctrl in the guest |
 | ⌘ alone (press and release) | The Windows/Super key |
-| ⌘Q, ⌘H | Stay Cumpute's: quit / hide |
+| ⌘Q, ⌘H | Stay Essplode's: quit / hide |
 | ⌃⌘F | Enter Full Screen |
 | All other keys | Go to the guest |
 
@@ -443,8 +446,9 @@ before relaunching.
 
 ## Where things live
 
-Machines Cumpute creates live in
-`~/Library/Application Support/Cumpute/Machines/<name>/`, containing:
+Machines Essplode creates live in
+`~/Library/Application Support/Cumpute/Machines/<name>/`, containing the files below.
+(Cumpute was Essplode's first name. The folder keeps it, so that nobody loses a machine.)
 
 - `disk.img` (the virtual disk)
 - `vars.fd` (UEFI firmware settings; not used on Windows XP x64)
@@ -455,7 +459,7 @@ Machines Cumpute creates live in
 - `snapshots/` (saved snapshots)
 
 If you have the source code in `~/Documents/Superfast`, its `win` and `win11`
-machines stay where they are; Cumpute lists them and keeps their settings in
+machines stay where they are; Essplode lists them and keeps their settings in
 `machine.json` beside their disks.
 
 ## Troubleshooting
@@ -475,13 +479,13 @@ need the Guest Tools installed, and shared folders and drag and drop also need
 clipboard** and **Drag and drop** on. Reinstall the Guest Tools and restart or
 log back in inside the guest.
 
-**Resume failed.** Cumpute shows an alert offering **Discard Suspended State**.
+**Resume failed.** Essplode shows an alert offering **Discard Suspended State**.
 Discarding deletes `suspend.sfs` so the machine can start normally from its
 disk; unsaved work in memory is lost.
 
 **No sound.** Check that **Sound** is on in **Settings → General**, and that
 **Devices → Mute Sound** is unchecked in the guest window. For recording, turn
-on **Microphone** in **Settings → General** and allow Cumpute under **System
+on **Microphone** in **Settings → General** and allow Essplode under **System
 Settings → Privacy & Security → Microphone** (on Haiku, also install or update
 the guest tools).
 
@@ -494,7 +498,7 @@ last resort. Unsaved work in the guest is lost.
 
 ## Things to know
 
-- **Windows 11 requirements are bypassed, not faked.** Cumpute does not emulate
+- **Windows 11 requirements are bypassed, not faked.** Essplode does not emulate
   a TPM or Secure Boot.
 - **Test signing.** On Windows, the graphics driver is test-signed, so Windows
   may show a "Test Mode" watermark.

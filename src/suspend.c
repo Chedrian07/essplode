@@ -529,7 +529,7 @@ void suspend_init(const Q35 *config, int linux_guest, u8 *test_device, const cha
         }
         if (!pc_load) // pc_load rebases the APIC, synthetic timers and reference clock itself
             pc_vp_rebase(elapsed);
-        // Cumpute owns a single-use checkpoint. Consume only after a full
+        // Essplode owns a single-use checkpoint. Consume only after a full
         // restore and before CPUs can change the disk or publish another save.
         const char *managed = getenv("CUMPUTE_SUSPEND_FILE");
         if (managed && !strcmp(managed, restore) && unlink(restore)) {
@@ -561,9 +561,9 @@ static int destination(const char *path) {
 }
 
 int q35_shot(const char *name) __attribute__((weak_import)); // control.c; absent in tests that link suspend.o alone
-// Cumpute shows a suspended machine's card with the picture it stopped at, <machine folder>/last.ppm. Taken here so
+// Essplode shows a suspended machine's card with the picture it stopped at, <machine folder>/last.ppm. Taken here so
 // every way of suspending leaves it (the window's close button and Suspend menu, quitting with Suspend on quit),
-// not only Cumpute's own Suspend button. Written beside it and renamed in, so the card never reads half a picture.
+// not only Essplode's own Suspend button. Written beside it and renamed in, so the card never reads half a picture.
 static void suspend_picture(const char *path) {
     const char *managed = getenv("CUMPUTE_SUSPEND_FILE");
     if (!q35_shot || !managed || !*managed || !path || strcmp(path, managed))
@@ -589,7 +589,7 @@ void machine_suspend(const char *path) {
         return;
     }
     char *def = NULL;
-    if ((!path || !*path) && getenv("SF_SUSPEND") && *getenv("SF_SUSPEND")) path = getenv("SF_SUSPEND"); // Cumpute: <machine folder>/suspend.sfs
+    if ((!path || !*path) && getenv("SF_SUSPEND") && *getenv("SF_SUSPEND")) path = getenv("SF_SUSPEND"); // Essplode: <machine folder>/suspend.sfs
     if (!path || !*path) path = getenv("CUMPUTE_SUSPEND_FILE");
     if (!path && cfg->disk && asprintf(&def, "%s.suspend", cfg->disk) >= 0) path = def;
     if (!path || !*path) fprintf(stderr, "suspend: specify a file\n");

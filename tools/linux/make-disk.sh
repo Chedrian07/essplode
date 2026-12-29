@@ -1,8 +1,8 @@
 #!/bin/sh
-# Make a Cumpute Linux machine: sh tools/linux/make-disk.sh path/to/installer.iso
+# Make an Essplode Linux machine: sh tools/linux/make-disk.sh path/to/installer.iso
 # Creates <machine>/disk.img (blank and sparse), vars.fd (a writable copy of the firmware template when
 # there is one, else a blank 540672-byte store, via tools/make-vars.sh) and machine.json whose `cd` is
-# the ISO (so Cumpute passes it to superfast as -c, the first CD drive).
+# the ISO (so Essplode passes it to superfast as -c, the first CD drive).
 # Nothing is downloaded and an existing machine is never overwritten. See tools/linux/README.md.
 set -eu
 name=${NAME-}; name_set=0; [ -n "$name" ] && name_set=1
@@ -18,7 +18,7 @@ Creates disk.img (blank, sparse), vars.fd and machine.json in the machine folder
 
 Options (environment equivalents in brackets):
   --name NAME     machine name [NAME]; default: from the ISO file name, or the --dir folder name
-  --dir DIR       machine folder itself; default is the Cumpute Machines folder (below)
+  --dir DIR       machine folder itself; default is the Essplode Machines folder (below)
   --size SIZE     disk.img size for mkfile [SIZE, default 64g]
   --cores N       [P, default 4]
   --memory MB     [M, default 4096]
@@ -28,11 +28,11 @@ Options (environment equivalents in brackets):
   --no-network    no network (installers usually want it on, for packages)
   -h, --help      this text
 
-Default folder: $CUM_PUTE_SUPPORT/Machines/NAME if CUM_PUTE_SUPPORT is set (as the Cumpute app
+Default folder: $CUM_PUTE_SUPPORT/Machines/NAME if CUM_PUTE_SUPPORT is set (as the Essplode app
 reads it), else ~/Library/Application Support/Cumpute/Machines/NAME.
 Firmware variables: tools/make-vars.sh copies $FIRMWARE/edk2-i386-vars.fd if FIRMWARE is set (and it
 is there), else the first of /opt/homebrew/share/qemu/edk2-i386-vars.fd (as in windows.sh) and a
-Cumpute.app bundle's edk2-i386-vars.fd; with no template anywhere it makes a blank 540672-byte store
+Essplode.app bundle's edk2-i386-vars.fd; with no template anywhere it makes a blank 540672-byte store
 (0xff, erased flash) that the firmware formats on first boot. Refuses to overwrite an existing
 disk.img, vars.fd or machine.json.
 EOF
@@ -75,7 +75,7 @@ elif [ -n "$pos1" ]; then
 else
     usage_die "an installer ISO is required"
 fi
-expand() { # a leading ~ or ~/ only, as Cumpute's resolveInputPath expands
+expand() { # a leading ~ or ~/ only, as Essplode's resolveInputPath expands
     case $1 in
     "~") printf '%s\n' "$HOME" ;;
     "~/"*) printf '%s/%s\n' "$HOME" "${1#~/}" ;;
@@ -109,7 +109,7 @@ if [ -n "$fw" ]; then
     fwdir=$(expand "$fw")
 else
     fwdir=
-    for d in /opt/homebrew/share/qemu /Applications/Cumpute.app/Contents/Resources "$HOME/Applications/Cumpute.app/Contents/Resources"; do
+    for d in /opt/homebrew/share/qemu /Applications/Essplode.app/Contents/Resources "$HOME/Applications/Essplode.app/Contents/Resources" /Applications/Cumpute.app/Contents/Resources; do
         if [ -f "$d/edk2-x86_64-code.fd" ] || [ -f "$d/edk2-i386-vars.fd" ]; then fwdir=$d; break; fi
     done
 fi
@@ -118,7 +118,7 @@ vars_template= # what make-vars.sh will copy, for the message at the end; empty 
 if [ -n "$fw" ]; then
     [ -s "$fwdir/edk2-i386-vars.fd" ] && vars_template=$fwdir/edk2-i386-vars.fd
 else
-    for d in /opt/homebrew/share/qemu /Applications/Cumpute.app/Contents/Resources "$HOME/Applications/Cumpute.app/Contents/Resources"; do
+    for d in /opt/homebrew/share/qemu /Applications/Essplode.app/Contents/Resources "$HOME/Applications/Essplode.app/Contents/Resources" /Applications/Cumpute.app/Contents/Resources; do
         if [ -s "$d/edk2-i386-vars.fd" ]; then vars_template=$d/edk2-i386-vars.fd; break; fi
     done
 fi
@@ -202,7 +202,7 @@ else
     echo "  vars.fd       blank 540672-byte store (no firmware template found; the firmware formats it on first boot)"
 fi
 echo "  machine.json  cd is $iso"
-echo "Start it in Cumpute (\"$name\" > Start). After installing, clear the CD image in its"
+echo "Start it in Essplode (\"$name\" > Start). After installing, clear the CD image in its"
 echo "Settings while it is stopped, so the firmware boots the installed system, not the ISO again."
 if [ -f "$fwdir/edk2-x86_64-code.fd" ]; then
     opt=

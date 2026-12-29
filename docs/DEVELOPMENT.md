@@ -1,6 +1,6 @@
 # Development
 
-Developer notes for Cumpute and `superfast`, the emulator inside it. For high-level design and CLI usage see [EMULATOR.md](EMULATOR.md); for subsystem internals, threads and locks see [ARCHITECTURE.md](ARCHITECTURE.md); for the host test suite see [TESTING.md](TESTING.md); for guest checklists see [tools/check/README.md](../tools/check/README.md); for benchmarks see [BENCH.md](BENCH.md).
+Developer notes for Essplode and `superfast`, the emulator inside it. For high-level design and CLI usage see [EMULATOR.md](EMULATOR.md); for subsystem internals, threads and locks see [ARCHITECTURE.md](ARCHITECTURE.md); for the host test suite see [TESTING.md](TESTING.md); for guest checklists see [tools/check/README.md](../tools/check/README.md); for benchmarks see [BENCH.md](BENCH.md).
 
 Topic-specific docs: [3d.md](3d.md), [AVX.md](AVX.md), [COMPAT.md](COMPAT.md), [CONTROL.md](CONTROL.md), [DESIGN-NOTES.md](DESIGN-NOTES.md), [LINUX.md](LINUX.md), [SUSPEND.md](SUSPEND.md), [USB.md](USB.md), [win7-3d.md](win7-3d.md), [vista-3d.md](vista-3d.md), [XP.md](XP.md).
 
@@ -11,18 +11,18 @@ Topic-specific docs: [3d.md](3d.md), [AVX.md](AVX.md), [COMPAT.md](COMPAT.md), [
 ```sh
 make build/superfast    # emulator binary (signed ad hoc with src/hv.entitlements)
 make                    # build/superfast, check_jit, check_interp, oracle
-make ovmf               # build Cumpute's OVMF (tools/fw/build-ovmf.sh) -> build/ovmf-x86_64-code.fd
+make ovmf               # build Essplode's OVMF (tools/fw/build-ovmf.sh) -> build/ovmf-x86_64-code.fd
 ```
 
 - `make` with no target builds only `all`; name the exact binary you are about to test or time. A copied source file can keep the same-second mtime, so `touch` it before `make`.
 - `make ovmf` builds edk2-stable202505 with `tools/fw/ovmf.patch` (restores the VbeShim Int 10h handler and page-0 reservation needed to boot Windows 7 and Vista). Without it, the Makefile falls back to `FIRMWARE/edk2-x86_64-code.fd` (default `/opt/homebrew/share/qemu/edk2-x86_64-code.fd`) and patches the boot logo into `build/edk2-x86_64-code-cumpute.fd`.
 - For experimental Windows XP x64 support, build SeaBIOS with `tools/seabios/build.sh` into `build/seabios` before `make app`.
 
-### Cumpute app
+### Essplode app
 
 ```sh
-make app                # build/Cumpute.app (SwiftUI + AppKit via swiftc, app/build.sh)
-make dmg                # build/Cumpute.dmg (requires build/driver.iso)
+make app                # build/Essplode.app (SwiftUI + AppKit via swiftc, app/build.sh)
+make dmg                # build/Essplode.dmg (requires build/driver.iso)
 SIGN_ID=... make app    # sign with a Developer ID and hardened runtime
 ```
 
@@ -67,7 +67,7 @@ Run host tests (`make test`) before booting any guest VM. See [TESTING.md](TESTI
   2. With `MTL_SHADER_VALIDATION=1`, pass `GPU_NO_ARCHIVE=1` to `check_geo` to avoid a Metal pipeline-archive loader crash.
   3. Rebuild `build/driver.iso` (`drv/cd.sh`) whenever `drv/` or `tools/guest/` changes, and test host + guest changes together.
   4. Guest 3D checks: `sh tools/check/all.sh --gfx build/superfast` (Solitaire and Lil Gator) and `tests/win/cbhandles.c` in Windows for D3D11 object-handle release.
-- **Cumpute app (`app/`)**:
+- **Essplode app (`app/`)**:
   1. `make app && sh tests/check_app.sh` (included in `make test`; compares `--print-command` against `windows.sh` and tests settings, disks, and locks headlessly).
   2. After changes to `app/HaikuDisk.swift`, install Haiku from an ISO into a newly created machine and boot it without the ISO (`all.sh` only boots an already-installed image).
 - **Benchmarks**: `sh tools/perf/bench.sh` (Mac-side medians, appends `perf/history.csv`), `sh tools/bench/run.sh`, `sh tools/perf/web.sh`, and `python3 tools/perf/vs.py` (see [BENCH.md](BENCH.md)). Always compare two builds in alternating runs; sequential runs on a busy Mac can vary by more than 5%.
@@ -126,7 +126,7 @@ For runtime feature switches (`VGPU`, `XHCI`, `SF_TABLET`, `UHCI`, `USB_CAPTURE`
 
 - **Shared code cache**: 4 GiB (`SH_SIZE` in `src/mmu.h`), 8 × 128 MiB code areas (`NAREAS`), 6M blocks (`MAXBLOCKS`), 20M links (`MAXLINKS`), 128M maps (`MAXMAPS` in `src/link.h`), and a 128K-entry per-core jump cache (`E_JC`). Batch translation (`translate_batch`) publishes up to 8 reachable blocks on a cold CPL 3 page; JIT revival (`src/revive.h`) revives unchanged code (~4% fewer translations on a Windows 11 boot). Fast-path device register reads (local APIC, HPET, PCI config, NIC/AHCI reads) avoid stopping vCPUs or taking `pc_lock`, cutting vCPU-stopping accesses on a 4-minute Windows 11 boot from ~3.5M to ~1.1M.
 - **ISA extensions**: AES-NI and PCLMULQDQ (legacy SSE forms in `packed_ext`, 6–8× faster in `openssl speed`), SHA-NI (default on, `sha256_fuse` in `src/jit.c`), and opt-in AVX/AVX2/FMA/F16C (`SF_AVX=1|2`, `src/avx.h`, `src/avxjit.h`; see [AVX.md](AVX.md)).
-- **3D driver**: version 2.0.0.9 (`drv/sfkm.inf`), WDDM D3D11.1 and D3D9 (64-bit and 32-bit). Dynamic buffers ≥ 64 KiB use `MEM_WRITE_WATCH` (`drv/sfum.c`) so `Unmap` only scans modified pages. `drv/sfum.c` calls `pfnPerformAmortizedProcessingCb` so D3D11 releases destroyed objects before hitting `OBJ_MAX`. BAR 0 is 128 MiB (`Q35_FB`, 64 MiB on XP and older snapshots), supporting up to 3840×2160 with Retina EDID scaling (`R_SCALE`). Full-screen RGBA/10-bit to BGRA `SFC_COPY` and `SFC_RESOLVE` are converted by `recolour()` (`src/render.m`). Shaders link a shared Metal helper library on first use and compile inlined pixel-shader replacements in the background (`swap_later`/`swap_pipelines`).
+- **3D driver**: version 2.0.0.9 (`drv/sfkm.inf`; 2.0.0.10 for Windows 7, `drv/sfkm7.inf`), WDDM D3D11.1 and D3D9 (64-bit and 32-bit). Dynamic buffers ≥ 64 KiB use `MEM_WRITE_WATCH` (`drv/sfum.c`) so `Unmap` only scans modified pages. `drv/sfum.c` calls `pfnPerformAmortizedProcessingCb` so D3D11 releases destroyed objects before hitting `OBJ_MAX`. BAR 0 is 128 MiB (`Q35_FB`, 64 MiB on XP and older snapshots), supporting up to 3840×2160 with Retina EDID scaling (`R_SCALE`). Full-screen RGBA/10-bit to BGRA `SFC_COPY` and `SFC_RESOLVE` are converted by `recolour()` (`src/render.m`). Shaders link a shared Metal helper library on first use and compile inlined pixel-shader replacements in the background (`swap_later`/`swap_pipelines`).
 - **Guests**: Windows 11, 10, 7 SP1, Vista SP1/2, Windows XP x64 (experimental, SeaBIOS), Ubuntu, Fedora, and Haiku R1/beta6 (with virtio-gpu `VGPU=1`, `sfshare` native userlandfs, audio, clipboard, and drag-and-drop). See [COMPAT.md](COMPAT.md).
 
 ### Known open problems
@@ -200,7 +200,7 @@ Measured on Unigine Heaven 4.0 (32-bit Direct3D 11). Always compare alternating 
 - **Speculative block prefetch (`src/store.h`, `PULL`)**: `#if 0`'d out in `src/jit.c`; made no measurable improvement.
 - **Link after `sh_unlock`, software ITLB in `vm_miss`, skipping cross-block liveness**: either regressed CPU benchmarks (~1–3%) or gave negligible gain.
 - **Skipping `evict()`/cross-core messages in shared cache**: no fewer blocks, caused 720 ms flushes.
-- **Guest ACPI S4 hibernate as Cumpute's Suspend**: Windows 11 refused to resume its own image (`0xC0000225`) and malformed `_S4_` AML caused Automatic Repair; replaced by emulator-level snapshots ([SUSPEND.md](SUSPEND.md)).
+- **Guest ACPI S4 hibernate as Essplode's Suspend**: Windows 11 refused to resume its own image (`0xC0000225`) and malformed `_S4_` AML caused Automatic Repair; replaced by emulator-level snapshots ([SUSPEND.md](SUSPEND.md)).
 - **Elevated `sftools.exe` scheduled task (`-RunLevel Highest`)**: broke UAC split-token `Z:` visibility and Explorer COM automation; kept in `HKLM\...\Run` (clock sync runs only when the user has `SeSystemtimePrivilege`).
 - **Haiku FUSE via `userlandfs`**: hung or crashed with Tracker open; replaced by native `sfshare`.
 

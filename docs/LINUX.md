@@ -1,4 +1,4 @@
-# Linux guests on Cumpute
+# Linux guests on Essplode
 
 ## Status
 
@@ -182,7 +182,7 @@ helpers. The macOS tests exclude Linux device ioctls, clock setting and the syst
 | 00:1f.2 8086:2922 | ahci | BAR5, disk DMA, ATAPI READ(10/12), 2048-byte sectors, media changes. Boot record at LBA 17 → EFI catalog → no-emulation image signature. |
 | 00:03.0 8086:10d3 | e1000e | BAR0 128 KiB, BAR2 I/O, BAR3 MSI-X, EERD checksum 0xbaba, MDIC PHY 0141:0cbx, link, interrupts, descriptor rings and IPv4 traffic. |
 | 00:1b.0 8086:293e | snd-hda-intel | 16 KiB BAR0, reset, CORB/RIRB, codec 1af4:0001, function group 1, DAC 2, line-out pin 3, power verbs and playback DMA. |
-| 00:01.0 1234:1111 rev 2 | bochs-drm | 64 MiB BAR0, 4 KiB BAR2, DISPI ID 0xb0c5 at +0x500, memory in 64 KiB units at +0x514, 32-bpp enable, padded pitch and panning. +0x600 is Cumpute magic, outside the valid QEXT size range. |
+| 00:01.0 1234:1111 rev 2 | bochs-drm | 64 MiB BAR0, 4 KiB BAR2, DISPI ID 0xb0c5 at +0x500, memory in 64 KiB units at +0x514, 32-bpp enable, padded pitch and panning. +0x600 is Essplode magic, outside the valid QEXT size range. |
 | HPET (HPET=1 only) | hpet | Off by default: with `HPET=1` the ACPI `HPET` table and register block at 0xFED00000 appear (100 MHz counter, three comparators, level/edge routing to GSIs 2/8/10 and suspend save/load); the PM timer remains the default clock. |
 
 The host path is `src/main.c` → `q35_init` → reset vector. Firmware code is mapped below 4 GiB,

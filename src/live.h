@@ -1,6 +1,6 @@
-// The machine's screen for Cumpute while the machine's own window is not open yet (SF_INSIDE=1): shared memory named after the
+// The machine's screen for Essplode while the machine's own window is not open yet (SF_INSIDE=1): shared memory named after the
 // process, "/cumpute.PID", which is there exactly as long as the window stays inside. app/Live.swift reads it. The pixels are only
-// written while Cumpute asks for them, and only when they changed.
+// written while Essplode asks for them, and only when they changed.
 #ifndef LIVE_H
 #define LIVE_H
 #include <fcntl.h>
@@ -20,7 +20,7 @@ typedef struct {
     _Atomic uint32_t magic; // written last
     uint32_t w, h;
     _Atomic uint32_t seq;    // odd while a picture is being written, 0 before the first
-    _Atomic uint64_t wanted; // when Cumpute last asked, CLOCK_UPTIME_RAW in ns
+    _Atomic uint64_t wanted; // when Essplode last asked, CLOCK_UPTIME_RAW in ns
 } Live;
 static inline void live_name(char name[32], int pid) { snprintf(name, 32, "/cumpute.%d", pid); }
 static inline Live *live_open(void) { // the writer's side; the pages take memory once they are used

@@ -1,6 +1,6 @@
-# Compatibility: Windows programs and games tried on Cumpute
+# Compatibility: Windows programs and games tried on Essplode
 
-Every Windows program and game reported tried on Cumpute, gathered from
+Every Windows program and game reported tried on Essplode, gathered from
 test reports. Status is the latest recorded status; a note keeps an
 earlier failure and what fixed it. The date is when the source records the test or crash, not necessarily when the
 program first ran. "Not recorded" means the sources for that entry do not say; it is not guessed. Web pages and

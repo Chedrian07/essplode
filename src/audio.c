@@ -21,15 +21,19 @@ static u64 nlast;
 static pthread_mutex_t last_mu = PTHREAD_MUTEX_INITIALIZER;
 static void block(s16 *x) { // one 5 ms block from the sound card, with the checks
     hda_render(x);
-    { // holes in what Windows itself sent: exact silence of 2 to 200 ms between sounds
+    { // holes in what Windows itself sent: exact silence of 2 to 200 ms after a sound one can hear (a fade's last steps are not)
         static u32 zrun, holes, blocks;
+        static int level; // the peak, falling to a third in 5 ms
         for (int k = 0; k < 2 * HDA_FRAMES; k += 2)
             if (!x[k] && !x[k + 1])
                 zrun++;
             else {
-                if (zrun >= 96 && zrun < 9600)
+                if (zrun >= 96 && zrun < 9600 && level >= 64)
                     holes++;
                 zrun = 0;
+                int l = abs(x[k]), r = abs(x[k + 1]);
+                level -= (level + 255) / 256;
+                level = l > level ? l : level, level = r > level ? r : level;
             }
         if (++blocks % 200 == 0) {
             if (holes)

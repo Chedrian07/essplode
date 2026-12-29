@@ -26,6 +26,31 @@ static u_int read32(ID3D11Texture2D *src, DXGI_FORMAT f) {
     if (ID3D11DeviceContext_Map(x, (ID3D11Resource *)st, 0, D3D11_MAP_READ, 0, &m) >= 0) v = *(u_int *)m.pData, ID3D11DeviceContext_Unmap(x, (ID3D11Resource *)st, 0);
     return v;
 }
+static void zs(const char *who, DXGI_FORMAT f, int n) {
+    D3D11_TEXTURE2D_DESC td = {5, 3, 1, 1, f, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_DEPTH_STENCIL, 0, 0};
+    ID3D11Texture2D *t = 0, *a = 0, *b = 0; ID3D11DepthStencilView *v = 0; D3D11_MAPPED_SUBRESOURCE m;
+    ID3D11Device_CreateTexture2D(d, &td, 0, &t); ID3D11Device_CreateDepthStencilView(d, (ID3D11Resource *)t, 0, &v);
+    td.Usage = D3D11_USAGE_STAGING, td.BindFlags = 0, td.CPUAccessFlags = D3D11_CPU_ACCESS_READ | D3D11_CPU_ACCESS_WRITE;
+    ID3D11Device_CreateTexture2D(d, &td, 0, &a); ID3D11Device_CreateTexture2D(d, &td, 0, &b);
+    if (!t || !v || !a || !b) { print("dcopy: %s format %d: no textures", who, f); return; }
+    u_int got[2] = {0, 0}; int same = 0;
+    ID3D11DeviceContext_ClearDepthStencilView(x, v, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, .5f, 0x5a);
+    ID3D11DeviceContext_CopyResource(x, (ID3D11Resource *)a, (ID3D11Resource *)t);
+    if (ID3D11DeviceContext_Map(x, (ID3D11Resource *)a, 0, D3D11_MAP_READ, 0, &m) >= 0) {
+        u_int *p = (u_int *)((char *)m.pData + 2 * m.RowPitch + 4 * n); got[0] = p[0], got[1] = n == 8 ? p[1] & 255 : 0; ID3D11DeviceContext_Unmap(x, (ID3D11Resource *)a, 0);
+    }
+    #define TEXEL(i) (n == 4 ? (i) * 1198372u | (i) * 17u << 24 : (0x3f000000u + (i) * 99991u))
+    if (ID3D11DeviceContext_Map(x, (ID3D11Resource *)a, 0, D3D11_MAP_WRITE, 0, &m) >= 0) {
+        for (u_int i = 0; i < 15; i++) { u_int *p = (u_int *)((char *)m.pData + i / 5 * m.RowPitch + i % 5 * n); p[0] = TEXEL(i); if (n == 8) p[1] = i * 17; }
+        ID3D11DeviceContext_Unmap(x, (ID3D11Resource *)a, 0);
+    }
+    ID3D11DeviceContext_CopyResource(x, (ID3D11Resource *)t, (ID3D11Resource *)a); ID3D11DeviceContext_CopyResource(x, (ID3D11Resource *)b, (ID3D11Resource *)t);
+    if (ID3D11DeviceContext_Map(x, (ID3D11Resource *)b, 0, D3D11_MAP_READ, 0, &m) >= 0) {
+        for (u_int i = 0; i < 15; i++) { u_int *p = (u_int *)((char *)m.pData + i / 5 * m.RowPitch + i % 5 * n); same += p[0] == TEXEL(i) && (n == 4 || (p[1] & 255) == i * 17); }
+        ID3D11DeviceContext_Unmap(x, (ID3D11Resource *)b, 0);
+    }
+    print("dcopy: %s format %d: clear reads %x %x, %d of 15 texels survive", who, f, got[0], got[1], same);
+}
 void start(void) {
     out = CreateFileA("\\\\.\\COM1", GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
     HRESULT (WINAPI *compile)(const void *, SIZE_T, const char *, const D3D_SHADER_MACRO *, ID3DInclude *, const char *, const char *, UINT, UINT, ID3DBlob **, ID3DBlob **) =
@@ -46,5 +71,11 @@ void start(void) {
     ID3D11DeviceContext_CopyResource(x, (ID3D11Resource *)ct, (ID3D11Resource *)dt);
     u_int v = read32(ct, DXGI_FORMAT_R32_FLOAT);
     print("dcopy: depth into R32_FLOAT %s (%x)", v == 0x3e800000 ? "right" : "WRONG", v);
+    // 2: depth with stencil. A clear read back, then texels written from memory and read back, on this device and on Windows' own (WARP)
+    for (int k = 0; k < 2; k++) {
+        if (k && create(0, D3D_DRIVER_TYPE_WARP, 0, 0, &want, 1, D3D11_SDK_VERSION, &d, &fl, &x) < 0) break;
+        zs(k ? "WARP" : "ours", DXGI_FORMAT_D24_UNORM_S8_UINT, 4), zs(k ? "WARP" : "ours", DXGI_FORMAT_D32_FLOAT_S8X24_UINT, 8);
+    }
+    print("dcopy: done");
     ExitProcess(0);
 }
