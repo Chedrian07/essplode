@@ -5,7 +5,8 @@
 Cumpute runs Windows, Linux and Haiku on a Mac with Apple silicon, each in its own window. It is a complete x86-64 PC in
 software, so it runs the ordinary PC versions of these systems and their programs, not special ARM ones.
 
-**[Download the beta](https://cum.limited/cumpute/)** · [User guide](docs/USER-GUIDE.md) ·
+**[Download the beta](https://cum.limited/cumpute/)** · [GitHub releases](https://github.com/cumlimited/cumpute/releases) ·
+[User guide](docs/USER-GUIDE.md) ·
 [What runs](docs/COMPAT.md) · [Changelog](CHANGELOG.md)
 
 <p align="center"><img src="https://cum.limited/img/cumpute-window.webp" width="820" alt="The Cumpute window: a list of machines, and Windows 11 running with a music video in Edge, a grinning face in Paint and File Explorer"></p>
