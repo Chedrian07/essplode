@@ -110,6 +110,7 @@ typedef struct CPU {
     struct { u64 top, tab, big, perm; } walks[64]; // rec_check's way down to each 2 MiB; top: the region | the check's number << 48
     u64 nwalk, nrec, nwalked;
     u32 next_asid, asids, nloclinks;
+    u32 asid8;             // the TLB tells only 256 ASIDs apart: each slot keeps one, and is flushed when its number here changes
     u64 host;              // the host's address of this structure
     u64 sh_host;           // the host's address of the shared cache
     u64 nfill, nfill_host, nmiss, nlinked_near, nlinked_far, ncr3, nexits, nmmio; // statistics
@@ -209,6 +210,7 @@ static inline void ram_write(CPU *c, u64 pa, const void *b, int n) {
 /* ---- interpreter ---- */
 void cpu_reset(CPU *c);
 int avx_dst(const Insn *i); // the XMM register that an O_AVX writes, and so loses its upper half, or -1
+extern u32 mmu_asids;  // how many ASIDs the TLB tells apart (hv.c asks)
 extern int no_afp;     // the chip has no FEAT_AFP (M1, M2, probably M3), or SF_NOAFP=1: FPCR.AH, NEP and FIZ do nothing
 extern int interp_avx; // XSAVE, YMM state, AVX, AVX2, FMA and F16C; otherwise #UD. 1: only XSAVE is in CPUID, 2: all of them (SF_AVX)
 extern int interp_sha; // SHA-NI (CPUID leaf 7 EBX bit 29); 1 by default, 0 with SF_SHA=0

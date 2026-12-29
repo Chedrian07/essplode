@@ -30,6 +30,18 @@ Copy-on-write code pages, DLL reloads, process restarts, granule kills, and `EX_
 - Runtime branches (`b_rt`) are stored relative to block code and relocated on revive; `mov_link` uses a fixed 3-word `MOVZ`/`MOVK`/`MOVK` sequence so link IDs can be patched in any area.
 - Non-hot pages are write-protected unconditionally before `revive_try()` reads guest bytes, and templates are inserted only after `sh_lock()` confirms the epoch, pending mailbox, and `gmask`. Two-half rotation uses `SEQ_CST` Dekker ordering against per-CPU `rev_reading[]` flags and `pthread_mutex_trylock`, avoiding deadlock with `sh_mu`.
 
+### Other cores and new or changed code (`hv_sync_others()` in `src/hv.c`)
+
+`sys_icache_invalidate()` on the Mac's side does not drop what a core in the VM has already fetched. On an M3 Max, in a test without the emulator, three quarters of the jumps to code that the Mac had just written and flushed still ran the zeros from before it, through a pointer as well as through a direct branch that a vCPU had changed, as `vm_miss()` changes links. With an ISB before the jump, after leaving the VM once, or with the same flush by a vCPU as well, none did. A dead block is the same: a core may still have the NOP at its start instead of the BRK.
+
+An ISB is only for the core that runs it, and a core in translated code runs none. So each change to translated code is finished first, then every core in the VM leaves it once, and only then may anything go by the change: the hash table for a new block, the write that a block died of, the end of an `INVLPG`. Links that are only added need nothing, since the stub they replace stays right. `changes` and `synced` in `src/jit.c` are shared, because the core that a write waits for need not be the one that killed the block.
+
+An undefined instruction in the zeros used to look like a fault to `recover()`, which started the x86 instruction again with half of it done. `CALL` then pushed twice, and Windows stopped with a different code each time. `guest/smp.c` has a test for each case.
+
+### ASIDs the hardware tells apart (`asid8` in `src/space.h`)
+
+`ID_AA64MMFR0_EL1.ASIDBits` says 8 bits on an M3 Max, and the TLB then ignores the upper half of the ASID in `TTBR0_EL1`, whatever `TCR_EL1.AS` asks for. The numbers from `fresh_asid()` go up to 32768, so there each of a core's 32 slots has one hardware ASID of its own (8 cores need exactly 256) and the TLB is flushed when the slot gets a new number. The translator's contexts keep the wide numbers.
+
 ### Guest `CR3`, `MAP_NO_PF`, and single-stepping (`TF`)
 
 - **Non-global upper-half link bypass:** `publish_locked()` in `src/jit.c` previously pre-linked `!far_` intra-page links unconditionally, bypassing `x86_walk` / `local_moved()` when `MOV CR3` remapped a non-global upper-half CPL 0 page. `MOV CR3` now exits through `vm_jump` so `E_JC` validates the switch, and `publish_locked()` skips pre-linking `!far_` links when `mmu_local && !b->cpl && va >> 63`.

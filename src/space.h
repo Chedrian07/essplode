@@ -15,7 +15,8 @@ S_FN void activate(CPU *c, int s) {
     c->slot = s;
     c->slots[s].used = ++c->slot_clock;
     c->root[0] = c->slots[s].root;
-    c->ttbr0 = (c->eng_ipa + c->slots[s].root) | (u64)c->slots[s].asid << 48;
+    _Static_assert(MAXCPU * SLOTS <= 256, "an 8-bit ASID for every slot");
+    c->ttbr0 = (c->eng_ipa + c->slots[s].root) | (u64)(c->asid8 ? c->id * SLOTS + s : c->slots[s].asid) << 48;
     for (int k = 0; k < 2; k++) { // the JIT's context: the ASID and the privilege, and a hash to spread the jump cache
         u64 id = c->slots[s].asid * 2 + k;
         c->ctxs[k] = id << 48 | (id * 0x9E35 & 0xfff0);
@@ -44,6 +45,8 @@ S_FN int fresh_asid(CPU *c, int s) { // 1: the numbers start again
     if (c->next_asid >= c->asids)
         return 1;
     c->slots[s].asid = c->id * c->asids + c->next_asid++;
+    if (c->asid8)
+        c->ntlbi = ~0ull;
     c->low0[s] = 0, RECS(s)->stale = RECS(s)->big = 0; // no code is known in the new context
     return 0;
 }

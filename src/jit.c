@@ -3815,6 +3815,17 @@ static void protect(u64 pa) {
                 __builtin_arm_yield();
 }
 static void kill_block(Block *b);
+void hv_sync_others(void);
+static u64 changes, synced; // how often blocks died or lost links, under sh_mu, and how many of these no core goes on without knowing
+/* Before anything goes by them, such as the write that the blocks died of. Another core may have made the changes and not have come
+ * here yet, so it does not matter whose they are. */
+static void sync_changes(void) {
+    u64 n = LD(changes), s = LD(synced);
+    if (s >= n)
+        return;
+    hv_sync_others();
+    while (s < n && !__atomic_compare_exchange_n(&synced, &s, n, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) ;
+}
 static void kill_granule(u64 g, u64 pa) {
     u64 page = pa >> 12;
     int known = pa != ~0ull;
@@ -3876,6 +3887,7 @@ static void messages(void) {
         for (u32 k = 0; k < n; k++)
             kill_granule(g[k], gpa[k]);
     sh_unlock();
+    sync_changes();
     if (all)
         for (u32 k = 0; k < nwp; k++)
             unprotect(wp_list[k]);
@@ -3957,6 +3969,7 @@ static void evict(u64 g, u32 set, u64 pa) {
     if (skip) {
         sh_lock();
         kill_granule(g, pa);
+        sync_changes();
         for (int k = 0; k < ncpu; k++)
             if (skip >> k & 1)
                 give_up(g, 1u << k);
@@ -3977,6 +3990,7 @@ static void evict(u64 g, u32 set, u64 pa) {
             pthread_mutex_lock(&core[k].mu);
             if ((s32)(core[k].done - t[k]) < 0 && core[k].pend) {
                 kill_granule(g, pa);
+                sync_changes();
                 give_up(g, 1u << k);
             }
             pthread_mutex_unlock(&core[k].mu);
@@ -4746,6 +4760,7 @@ static Block *translate_batch(u64 va, u64 pa0, u8 *pg, u32 ep, u64 t0, u32 *ep_o
         }
     }
     sys_icache_invalidate(batch0, (size_t)(p - batch0) * 4);
+    hv_sync_others(); // some may have fetched ahead into it while it was being written
     u32 nb0 = nblocks, npub = 0;
     for (u32 k = 0; k < np; k++) {
         if (pend[k].skip)
@@ -4840,6 +4855,7 @@ static Block *translate(u64 va, u64 pa0, u64 pa1, const u8 *bytes, u32 *ep_out, 
     u32 idx = po.idx, first_link = po.first_link, last_link = po.last_link, ci = po.ci;
     int n = po.n;
     sys_icache_invalidate(BCODE(b), b->ncode * 4);
+    hv_sync_others(); // some may have fetched ahead into it while it was being written
     sh_lock();
     if (LD(sh_epoch) != ep) {
         sh_unlock();
@@ -4940,7 +4956,7 @@ static void kernel_moved(u64 va, int all) {
                 Link *l = &links[*q - 1];
                 if (all || l->target >> 12 == va >> 12 || l->target >> 12 == (va >> 12) - 1) {
                     if (l->to)
-                        unlink1(cpu, l);
+                        unlink1(cpu, l), __atomic_fetch_add(&changes, 1, __ATOMIC_SEQ_CST);
                     *q = l->knext == ~0u && q == &klinks[h] ? 0 : l->knext;
                     l->knext = 0;
                 } else
@@ -4982,6 +4998,7 @@ static void kill_block(Block *b) {
     // Incoming links are gone. A stale entry lands on BRK #2 and the host finds this block's VA.
     __atomic_store_n(&BCODE(b)[0], 0xd4200040u, __ATOMIC_RELEASE);
     sys_icache_invalidate(BCODE(b), 4);
+    __atomic_fetch_add(&changes, 1, __ATOMIC_SEQ_CST);
 }
 /* Guest RAM at pa changes: this core's blocks made from those bytes die. Within a page. 1: the granule has no code left, and the
  * caller gives it back once it has unlocked sh_mu (see messages). */
@@ -5051,6 +5068,7 @@ static void write_page(CPU *c, u64 pa, int n, int host) {
         sh_lock();
         int none = own_write(c, pa, n);
         sh_unlock();
+        sync_changes();
         if (none)
             unprotect(g);
     }
@@ -5109,6 +5127,7 @@ static void on_flush(CPU *c, int kind) {
         sh_lock();
         kernel_moved(0, 1);
         sh_unlock();
+        sync_changes();
         u64 *j = (u64 *)jc; // this core's own jump cache, which only it fills: forget kernel targets outside the lock
         for (u32 i = 0; i <= JC_MASK; i++)
             if (j[i * 2] >> 63)
@@ -5127,6 +5146,7 @@ static void on_invlpg(CPU *c, u64 va) {
         sh_lock();
         kernel_moved(va, 0);
         sh_unlock();
+        sync_changes();
         c->rsp_shadow = c->rs_hi - 16;
     } else if (mmu_code_at(c, va))
         mmu_new_context(c);
