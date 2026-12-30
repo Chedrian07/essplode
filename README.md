@@ -54,7 +54,7 @@ and the ordinary PC versions of the others. It is also a side project, made beca
 
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) covers the firmware, the Windows drivers and which tests to run.
 The app is written in Swift and the emulator in C and ARM64 assembly. The emulator's program is called `superfast`, the
-project's first name, which you will still meet in the source. Until December 2026 the app was called Cumpute.
+project's first name, which you will still meet in the source.
 
 - [docs/EMULATOR.md](docs/EMULATOR.md): how the emulator works, its command line and its measurements
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the source, part by part
