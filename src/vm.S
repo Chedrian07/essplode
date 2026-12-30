@@ -770,6 +770,7 @@ _vm_link:
         MISS
         msr nzcv, x20
         cbz x17, 3f
+        isb // the block may be new: nothing this core fetched before counts (CPL 3's ERET does the same)
         br x17
 3:      mov x17, x23
         b _vm_exit
@@ -809,6 +810,7 @@ _vm_jump:
         MISS
         msr nzcv, x20
         cbz x17, _vm_dead
+        isb // as in _vm_link
         br x17
 _vm_dead: // All jump cache hits carry the guest target in x16, even if the block has since died.
         mov x17, #EX_MISS

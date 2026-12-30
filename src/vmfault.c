@@ -281,6 +281,7 @@ __attribute__((section("__TEXT,__vmrt,regular,pure_instructions"), used)) u64 vm
             *h = id;
         }
         note_cross(l, b);
+        flush_block(c, b);
         br_to(c, LSLOT(l), BCODE(b));
         __atomic_store_n(&l->to, (u32)(b - BLOCKS) + 1, __ATOMIC_RELEASE);
         __atomic_store_n(&b->in_lock, 0, __ATOMIC_RELEASE);

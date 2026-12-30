@@ -392,7 +392,9 @@ static u64 reg(int n) {
  * fetched before that, until something synchronizes its context, and an ISB here is for this core alone. Leaving and entering the VM
  * does it, so every other core comes out once. None needs a lock for that, so the caller may hold any. */
 static struct { u32 in, outs; } __attribute__((aligned(128))) vm_state[MAXCPU];
+u64 st_sync; // how often
 void hv_sync_others(void) {
+    __atomic_fetch_add(&st_sync, 1, __ATOMIC_RELAXED);
     u32 was[MAXCPU], wait = 0;
     for (int k = 0; k < ncpu; k++)
         if (k != me && cpus[k]) {

@@ -195,6 +195,19 @@ L_FN void xflush(CPU *c, u32 *a) {
     u64 d = 4ull << (ctr >> 16 & 15), i = 4ull << (ctr & 15);
     __asm__ volatile("dc cvau, %0\n dsb ish\n ic ivau, %1\n dsb ish\n isb" ::"r"(al & ~(d - 1)), "r"(va & ~(i - 1)) : "memory");
 }
+/* Before a branch in old code leads to block b. Cores that take it run no ISB, and what the Mac flushed when it wrote b may still be
+ * in them, but not what is flushed in here. */
+L_FN void flush_block(CPU *c, Block *b) {
+    u64 off = (u64)BCODE(b) - c->sh_host, end = off + b->ncode * 4, ctr;
+    __asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
+    u64 d = 4ull << (ctr >> 16 & 15), i = 4ull << (ctr & 15);
+    for (u64 a = off & ~(d - 1); a < end; a += d)
+        __asm__ volatile("dc cvau, %0" ::"r"(SHV_ALIAS + a) : "memory");
+    __asm__ volatile("dsb ish" ::: "memory");
+    for (u64 a = off & ~(i - 1); a < end; a += i)
+        __asm__ volatile("ic ivau, %0" ::"r"(SHV + a) : "memory");
+    __asm__ volatile("dsb ish" ::: "memory");
+}
 #else
 #define XW(a) (a)
 L_FN void xflush(CPU *c, u32 *a) {
