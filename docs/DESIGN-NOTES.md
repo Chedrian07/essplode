@@ -38,7 +38,7 @@ An ISB is only for the core that runs it, and a core in translated code runs non
 
 A new block needs no other core to stop, because each way to it takes care of itself:
 
-- **A pointer** (the jump cache, or what `vm_miss()` returns): each core fills its own jump cache, and runs an ISB or an ERET after that and before the jump.
+- **A pointer** (the jump cache, or what `vm_miss()` returns): each core fills its own jump cache, and runs an ISB after that and before the jump or the ERET. ERET alone is not enough: in the same test on an M3 Max, 83% of the ERETs to new code still ran the zeros, to EL0 and to EL1, with `SCTLR_EL1.EIS` and `EOS` clear or set.
 - **A direct branch in older code:** `vm_miss()` cleans and invalidates the target in the VM (`flush_block()`) before it changes the branch. A core that takes the new branch then fetches the new code, without an ISB. Arm describes this guarantee ("prefetch speculation protection") for direct branches only.
 - **A link the Mac's side makes,** after `vm_miss()` gave up: `sync_fresh()` makes the cores leave once, if there are blocks since the last time. It never links to a block that it has just translated, since `vm_miss()` does so at the next use.
 

@@ -3828,7 +3828,7 @@ static void sync_changes(void) {
     while (s < n && !__atomic_compare_exchange_n(&synced, &s, n, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) ;
 }
 /* Blocks written and flushed, but not yet in the hash table, and how many of these every core knows. A core gets to a new block through
- * its own jump cache, after an ISB or ERET, or through a link that vm_miss made, after a flush in the VM. Only a link that the host
+ * its own jump cache, after an ISB, or through a link that vm_miss made, after a flush in the VM. Only a link that the host
  * makes between two blocks has neither. */
 static u64 fresh, fresh_synced;
 static void sync_fresh(void) {
