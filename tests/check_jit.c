@@ -921,6 +921,72 @@ static int check_x87mf(CPU *c) {
     return bad;
 }
 
+static int check_x87env(CPU *c) {
+    enum { FLDENV, FRSTOR, FNSTENV, FNSAVE, FNINIT };
+    static const u8 code[][4] = {
+        {0x66, 0xd9, 0x23, 0xf4}, {0x66, 0xdd, 0x23, 0xf4}, // fldenv / frstor [rbx]
+        {0x66, 0xd9, 0x33, 0xf4}, {0x66, 0xdd, 0x33, 0xf4}, // fnstenv / fnsave [rbx]
+        {0x66, 0xdb, 0xe3, 0xf4},
+    };
+    int bad = 0;
+    u64 ip = 0x123489abcdefull, dp = 0x5678fedcba98ull;
+    c->fip = ip, c->fdp = dp;
+    cpu_reset(c);
+    if (c->fip || c->fdp)
+        printf("cpu_reset left x87 pointers %llx/%llx\n", c->fip, c->fdp), bad++;
+    c->cr0 |= CR0_PG;
+    mmu_reset(c);
+    F80 st[8], other[8];
+    for (int j = 0; j < 8; j++)
+        st[j] = (F80){0x8000000000000001ull + j, (u16)(0x3fff + j)};
+    st[1] = (F80){0, 0}, st[3] = (F80){1ull << 63, 0x7fff};
+    memset(other, 0xa5, sizeof other);
+    // TOP 5, FTW 0x5a: physical slots 1 zero, 3 special, 4 and 6 valid. The data follows in logical order.
+    u16 cw = 0x077e, sw = (5 << 11) | 0x4100, tags = 0xccb7;
+    u16 env16[] = {cw, sw, tags, (u16)ip, 0, (u16)dp, 0};
+    u32 env32[] = {0xffff0000 | cw, 0xffff0000 | sw, 0xffff0000 | tags, (u32)ip, 0, (u32)dp, 0xffff0000};
+    for (int w = 2; w <= 4; w += 2) {
+        int h = 7 * w, skip = w == 4;
+        u64 mask = w == 2 ? 0xffff : 0xffffffff;
+        for (int k = FLDENV; k <= FNINIT; k++) {
+            int load = k == FLDENV || k == FRSTOR, reset = k == FNSAVE || k == FNINIT;
+            u8 image[109], got[109]; // one extra byte to catch an overrun
+            memset(image, 0xa5, sizeof image);
+            if (k != FNINIT)
+                memcpy(image, w == 2 ? (void *)env16 : (void *)env32, h);
+            if (k == FRSTOR || k == FNSAVE)
+                for (int j = 0; j < 8; j++)
+                    memcpy(image + h + j * 10, &st[(5 + j) & 7], 10);
+            ram_write(c, 0x416300, code[k] + skip, 4 - skip);
+            for (int pass = 0; pass < 2; pass++) {
+                u8 *a = dpage(c, 4) + 4096 - 9, *b = dpage(c, 5); // split the header across scattered pages
+                memset(got, 0xa5, sizeof got);
+                memcpy(a, load ? image : got, 9), memcpy(b, (load ? image : got) + 9, sizeof got - 9);
+                c->r[RBX] = DATA_VA + 0x5000 - 9;
+                c->fcw = load ? 0x37f : cw, c->fsw = load ? 0 : sw, c->ftw = load ? 0 : 0x5a;
+                c->fip = load ? ~0ull : ip, c->fdp = load ? ~0ull : dp;
+                memcpy(c->st, load ? other : st, sizeof st);
+                c->rip = CODE_VA + 0x16300;
+                c->halted = c->nexc = c->irq = 0;
+                u64 before = c->ninterp;
+                if (pass)
+                    jit_run(c);
+                else
+                    while (!interp_step(c)) ;
+                memcpy(got, a, 9), memcpy(got + 9, b, sizeof got - 9);
+                if (c->halted != 1 || c->nexc || c->rip != CODE_VA + 0x16300 + 4 - skip ||
+                    (pass && k == FNINIT && c->ninterp != before) || memcmp(got, image, sizeof image) ||
+                    c->fcw != (reset ? 0x37f : k == FNSTENV ? cw | 63 : cw) || c->fsw != (reset ? 0 : sw) ||
+                    c->ftw != (reset ? 0 : 0x5a) || memcmp(c->st, k == FLDENV ? other : st, sizeof st) ||
+                    c->fip != (reset ? 0 : load ? ip & mask : ip) || c->fdp != (reset ? 0 : load ? dp & mask : dp))
+                    printf("%s x87 env %02x %02x (%d bytes): cw/sw/tw %x/%x/%x ip/dp %llx/%llx\n",
+                           pass ? "jit" : "interp", code[k][1], code[k][2], h, c->fcw, c->fsw, c->ftw, c->fip, c->fdp), bad++;
+            }
+        }
+    }
+    return bad;
+}
+
 // x87 loads and stores crossing from page 15 (mapped) into page 16 (unmapped):
 // after #PF, x87 state (stack, TOP, tags, cw/sw) and RIP must match the interpreter (unchanged stack).
 static int check_x87pf(CPU *c) {
@@ -930,7 +996,7 @@ static int check_x87pf(CPU *c) {
         u8 code[8];
         int len;
         u64 addr;
-        int is_wr;
+        int is_wr, env;
     } cases[] = {
         {{0xd9, 0x03, 0xf4}, 3, DATA_VA + 0xfffd, 0}, // fld m32
         {{0xdd, 0x03, 0xf4}, 3, DATA_VA + 0xfffc, 0}, // fld m64
@@ -943,6 +1009,14 @@ static int check_x87pf(CPU *c) {
         {{0xd9, 0x2b, 0xf4}, 3, DATA_VA + 0xffff, 0}, // fldcw m16
         {{0xd9, 0x3b, 0xf4}, 3, DATA_VA + 0xffff, 1}, // fnstcw m16
         {{0xdd, 0x3b, 0xf4}, 3, DATA_VA + 0xffff, 1}, // fnstsw m16
+        {{0xd9, 0x23, 0xf4}, 3, DATA_VA + 0xfff9, 0, 1}, // fldenv
+        {{0xd9, 0x33, 0xf4}, 3, DATA_VA + 0xfff9, 1, 1}, // fnstenv
+        {{0xdd, 0x23, 0xf4}, 3, DATA_VA + 0xffc0, 0, 1}, // frstor: fault in register data
+        {{0xdd, 0x33, 0xf4}, 3, DATA_VA + 0xffc0, 1, 1}, // fnsave
+        {{0x66, 0xd9, 0x23, 0xf4}, 4, DATA_VA + 0xfff9, 0, 1},
+        {{0x66, 0xd9, 0x33, 0xf4}, 4, DATA_VA + 0xfff9, 1, 1},
+        {{0x66, 0xdd, 0x23, 0xf4}, 4, DATA_VA + 0xffc0, 0, 1},
+        {{0x66, 0xdd, 0x33, 0xf4}, 4, DATA_VA + 0xffc0, 1, 1},
     };
     us = 4, hlt_user = 1;
     tables(c);
@@ -964,8 +1038,9 @@ static int check_x87pf(CPU *c) {
         F80 init_st[8];
         for (int j = 0; j < 8; j++)
             init_st[j] = (F80){0x8000000000000000ull + j * 0x0102030405060708ull, (u16)(0x3fff + j)};
-        u16 init_cw = 0x037f, init_sw = (3 << 11) | 0x0100;
+        u16 init_cw = cases[k].env ? 0x077e : 0x037f, init_sw = (3 << 11) | 0x0100;
         u8 init_tw = 0x5a;
+        u64 ip = CODE_VA + 0x1234, dp = DATA_VA + 0x4321;
         struct {
             u64 r[16], fl, rip, cr2, nexc;
             F80 st[8];
@@ -988,6 +1063,7 @@ static int check_x87pf(CPU *c) {
             c->r[RSP] = DATA_VA + 0x8800;
             memcpy(c->st, init_st, sizeof init_st);
             c->fcw = init_cw, c->fsw = init_sw, c->ftw = init_tw;
+            c->fip = ip, c->fdp = dp;
             set_rflags(c, STATUS | IF);
             c->rip = code;
             c->halted = c->nexc = c->cr2 = c->irq = 0;
@@ -1001,10 +1077,12 @@ static int check_x87pf(CPU *c) {
             memcpy(got.st, c->st, sizeof got.st);
             memcpy(got.frame, dpage(c, 8) + 2048 - 48, 48);
             memcpy(got.tail, p15, 16);
+            if (cases[k].env && (c->fip != ip || c->fdp != dp || c->fsw != init_sw))
+                printf("x87 #PF case %u pass %d changed ip/dp/sw: %llx/%llx/%x\n", k, pass, c->fip, c->fdp, c->fsw), bad++;
             if (!pass)
                 ref = got;
             else if (memcmp(&ref, &got, sizeof got) || got.nexc != 1 || !got.halted ||
-                     got.cr2 != DATA_VA + 0x10000 || got.frame[1] != code ||
+                     got.cr2 != DATA_VA + 0x10000 || got.frame[0] != (u64)cases[k].is_wr * 2 || got.frame[1] != code ||
                      got.fcw != init_cw || (got.fsw & 0x3800) != (init_sw & 0x3800) || got.ftw != init_tw ||
                      memcmp(got.st, init_st, sizeof init_st)) {
                 printf("x87 #PF case %u mismatch: exc %llu/%llu cr2 %llx/%llx rip %llx/%llx cw/sw/tw %x/%x/%x vs %x/%x/%x\n",
@@ -3565,6 +3643,7 @@ int main(int argc, char **argv) {
         bad += check_x87cw(c);
         bad += check_x87rem(c);
         bad += check_x87mf(c);
+        bad += check_x87env(c);
         bad += check_x87pf(c);
         bad += check_avx_mix(c);
         bad += check_avx_forms(c, seed);
