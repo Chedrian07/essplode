@@ -509,7 +509,7 @@ F_FN void f_pop(CPU *c) {
     c->ftw &= ~(1 << TOP);
     c->fsw = (c->fsw & ~0x3800) | ((TOP + 1) & 7) << 11;
 }
-F_FN void f_init(CPU *c) { c->fcw = 0x37f, c->fsw = 0, c->ftw = 0; }
+F_FN void f_init(CPU *c) { c->fcw = 0x37f, c->fsw = 0, c->ftw = 0, c->fip = c->fdp = 0; }
 F_FN F80 f_arith(CPU *c, int g, F80 a, F80 b) { // a op b, by the ModRM number
     switch (g) {
     case 0: return f_add(c, a, b, 0);
@@ -554,6 +554,8 @@ static void f_env(CPU *c, u64 a, int n, int wrt) { // 14 or 28 bytes
         u16 t;
         mem(c, a, b, 7 * w, 0, USER);
         memcpy(&c->fcw, b, 2), memcpy(&c->fsw, b + w, 2), memcpy(&t, b + 2 * w, 2);
+        c->fip = c->fdp = 0;
+        memcpy(&c->fip, b + 3 * w, w), memcpy(&c->fdp, b + 5 * w, w);
         c->ftw = 0;
         for (int i = 0; i < 8; i++)
             if ((t >> i * 2 & 3) != 3)
