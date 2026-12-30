@@ -838,6 +838,12 @@ static void sys(CPU *c, const Insn *i, u64 *next) {
     if (c->cpl)                                                                                                        \
     GP0
     switch (o) {
+    case 0x9b: // WAIT/FWAIT
+        if ((c->cr0 & 10) == 10) // MP and TS
+            trap(c, V_NM, -1);
+        if (c->fsw & FES && c->cr0 & 32)
+            trap(c, 16, -1);
+        return;
     case 0x382: { // INVPCID
         PRIV;
         u64 type = c->mode == 8 ? c->r[i->reg & 15] : (u32)c->r[i->reg & 7], a = ea(c, i);
