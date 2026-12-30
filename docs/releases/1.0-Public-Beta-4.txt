@@ -1,0 +1,7 @@
+- OpenGL 3.3 in Windows 7, 10 and 11, drawn by the Mac's GPU. In a Windows you already have, choose Install Guest Tools once more to get this.
+- 3D games pause much less when something is drawn for the first time, and some games run faster.
+- Rooms in some 3D games are no longer far too dark.
+- Films in Unity games such as Hollow Knight play instead of staying black. In a Windows you already have, this comes with Install Guest Tools too.
+- On a Mac with an M4 or newer, 64-bit programs can use AVX and AVX2, which some newer games and programs need. Shut a suspended machine down once to get this.
+- New Windows 10 and 11 machines get their power settings right.
+- Old programs that use x87 maths get more exact results. Thanks to Chedrian07.

@@ -210,7 +210,7 @@ static inline void ram_write(CPU *c, u64 pa, const void *b, int n) {
 void cpu_reset(CPU *c);
 int avx_dst(const Insn *i); // the XMM register that an O_AVX writes, and so loses its upper half, or -1
 extern int no_afp;     // the chip has no FEAT_AFP (M1, M2, probably M3), or SF_NOAFP=1: FPCR.AH, NEP and FIZ do nothing
-extern int interp_avx; // XSAVE, YMM state, AVX, AVX2, FMA and F16C; otherwise #UD. 1: only XSAVE is in CPUID, 2: all of them (SF_AVX)
+extern int interp_avx; // XSAVE, YMM state, AVX, AVX2, FMA and F16C; otherwise #UD. 1: only XSAVE is in CPUID, 2: all of them, for 64-bit code (SF_AVX; 2 by default, 0 without FEAT_AFP)
 extern int interp_sha; // SHA-NI (CPUID leaf 7 EBX bit 29); 1 by default, 0 with SF_SHA=0
 static inline int is_sha_opc(int op) { return (op >= 0x4c8 && op <= 0x4cd) || op == 0x8cc; }
 int interp_step(CPU *c); // one instruction (REP: one iteration at a time until done), exceptions delivered; 1 if halted

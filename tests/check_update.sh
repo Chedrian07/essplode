@@ -1,8 +1,9 @@
 #!/bin/sh
 # Lets an old copy of the app update itself from a feed on this Mac, with a throwaway key, a bundle name of its own and no window:
 # the update waits for a running machine, then installs and opens again; a changed download, a changed feed and a feed signed with
-# another key are refused. SIGN_ID=identity signs both copies the way a release is signed. Needs make app with Sparkle
-# (tools/sparkle.sh). Nothing leaves this Mac; only SIGN_ID uses the keychain.
+# another key are refused. A copy that is still called Cumpute.app takes the new name after its update. SIGN_ID=identity signs both
+# copies the way a release is signed. Needs make app with Sparkle (tools/sparkle.sh). Nothing leaves this Mac; only SIGN_ID uses the
+# keychain.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 src=$root/build/Essplode.app
@@ -74,18 +75,40 @@ feed good other; refused "a feed signed with another key"
 
 # A running machine is a live process that the machine's pid file names.
 echo '{"name": "Fake"}' > "$tmp/support/Machines/Fake/machine.json"
-sleep 120 & machine=$!
 pidfile=$(printf %s "$tmp/support/Machines/Fake" | python3 -c 'import sys
 h = 0xcbf29ce484222325
 for b in sys.stdin.buffer.read(): h = (h ^ b) * 0x100000001b3 & (1 << 64) - 1
 print("%x" % h)')
-printf '%s\n%s\n' $machine "$tmp/support/Machines/Fake" > "$tmp/support/Run/$pidfile.pid"
+power_on() { sleep 120 & machine=$!; printf '%s\n%s\n' $machine "$tmp/support/Machines/Fake" > "$tmp/support/Run/$pidfile.pid"; }
+power_off() { kill $machine; wait $machine 2>/dev/null || :; machine=; }
+power_on
 feed good good; start; until_log '^waiting for 1 machine'; sleep 3
 [ "$(version)" = 1 ] && kill -0 $machine && ! grep -q '^started 2' "$tmp/log" || die "the update did not wait for the machine"
 grep -q '^found 2.0 Public Beta: What is new & <better>$' "$tmp/log" || die "wrong release notes"
 echo "ok   the update waits for a running machine"
-kill $machine; wait $machine 2>/dev/null || :; machine=
+power_off
 until_log '^started 2.0' 120
 [ "$(version)" = 2 ] && codesign --verify --deep --strict "$app" || die "the new version is not in place"
 until_log '^no update'
 echo "ok   then it installs, opens again and finds nothing newer"
+
+# From before the app was renamed. The first copy keeps its name only because a machine runs.
+new=$app; app=$tmp/run/Cumpute.app
+pkill -f "^$tmp/run/" 2>/dev/null || :; rm -rf "$new"
+power_on; start; until_log '^waiting for 1 machine'
+[ -d "$app" ] && [ ! -e "$new" ] && ! grep -q '^renamed' "$tmp/log" || die "the app was renamed under a running machine"
+power_off
+until_log '^renamed' 120; until_log '^started 2.0'
+[ ! -e "$app" ] || die "the old name is still there"
+app=$new; [ "$(version)" = 2 ] && codesign --verify --deep --strict "$app" || die "the new version is not in place under the new name"
+i=0; until pgrep -f "^$app/Contents/MacOS/Essplode" >/dev/null; do i=$((i+1)); [ $i -lt 40 ] || die "the renamed app does not run"; sleep 0.25; done
+until_log '^no update'
+[ "$(grep -c '^renamed' "$tmp/log")" = 1 ] || die "renamed more than once"
+echo "ok   a copy called Cumpute.app updates, becomes Essplode.app and opens again"
+
+# With another copy under the new name, both stay.
+pkill -f "^$tmp/run/" 2>/dev/null || :; mkdir "$tmp/run/x"; mv "$app" "$tmp/run/x/kept"; mkdir "$app"; echo mine > "$app/file"
+app=$tmp/run/Cumpute.app; cp -Rc "$tmp/v2/Essplode.app" "$app"; : > "$tmp/log"
+/usr/bin/open "$app"; until_log '^started 2.0'
+[ "$(cat "$new/file")" = mine ] && [ -d "$app" ] && ! grep -q '^renamed' "$tmp/log" || die "another copy was touched"
+echo "ok   an Essplode.app that is there already is left alone"

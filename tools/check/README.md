@@ -201,13 +201,13 @@ variable, which is why the hand-typed loop works.
 
 ## avx.sh
 
-`sh tools/check/avx.sh BINARY` runs `avxwin.c` in test copies of Windows 11, without `SF_AVX`, with 1 and with 2. It needs
+`sh tools/check/avx.sh BINARY` runs `avxwin.c` in test copies of Windows 11, with `SF_AVX` at 0, 1 and 2. It needs
 `x86_64-w64-mingw32-gcc`. Run it after changes to AVX.
 
 ## Programs that use AVX2 by themselves
 
 `sh tools/check/avxapps.sh "win11 win10 ubuntu fedora" build/superfast` starts two test copies of each system side by side, one
-without AVX and one with `SF_AVX=2`, and compares what programs answer and how long they take: Firefox and Edge (JavaScript,
+with `SF_AVX=0` and one with `SF_AVX=2`, and compares what programs answer and how long they take: Firefox and Edge (JavaScript,
 WebAssembly, pictures, sound, and AV1, VP9 and H.264 video, frame by frame), OpenSSL, compression, text tools and the C library.
 `avxapps/compare.py` prints a line for each. `same` is byte for byte; `near` is a rounding apart, which programs may be, as they use
 other formulas with AVX2; `WRONG` needs a look. `HIST=1` also logs the most frequent

@@ -1,6 +1,6 @@
 #!/bin/sh
 # avxapps.sh "SYSTEM ..." BINARY: programs that use AVX2 by themselves (browsers with video, OpenSSL, compression, the C library),
-# in two test copies of each system side by side, one without AVX and one with SF_AVX=2, and compares answers and times.
+# in two test copies of each system side by side, one with SF_AVX=0 and one with SF_AVX=2, and compares answers and times.
 # Systems: win10 win11 ubuntu fedora, from $SF/keep like all.sh. Needs ffmpeg, and clang and wasm-ld with a WebAssembly target.
 # Everything stays in $SF/build/avxapps/SYSTEM-off and -on. Holds all.sh's lock.
 SF=${SF:-$HOME/Library/Caches/superfast-test}; D=$(cd "$(dirname "$0")" && pwd); export SF
@@ -25,7 +25,7 @@ CL=$(ls /opt/homebrew/opt/llvm/bin/clang 2>/dev/null || echo clang)
 $CL --target=wasm32 -O3 -msimd128 -nostdlib -ffreestanding -fno-builtin -Wl,--no-entry -o "$MD/kernel.wasm" "$D/avxapps/kernel.c" || exit 1
 cp "$D/avxapps/"* "$MD/"
 one() { # SYSTEM off|on
-  s=$1 n=avxapps-$1$2 O=$A/$1-$2 C=$SF/build/avxapps-$1$2.ctl T=$SF/build/avxapps-$1$2.txt; x=; [ $2 = on ] && x=SF_AVX=2
+  s=$1 n=avxapps-$1$2 O=$A/$1-$2 C=$SF/build/avxapps-$1$2.ctl T=$SF/build/avxapps-$1$2.txt; x=SF_AVX=0; [ $2 = on ] && x=SF_AVX=2
   rm -rf "$O"; mkdir -p "$O"; rm -f "$C" "$T" "$SF/build/$n.raw" "$SF/build/$n.exit"
   case $s in win10) k=w10d6;; win11) k=w11s;; *) k=$s;; esac; export IMG=$SF/keep/$k.img VARS=$SF/keep/$k.fd M=8192
   put() { [ -p "$C" ] && [ ! -s "$SF/build/$n.exit" ] && printf '%s\n' "$1" 1<> "$C"; sleep "$2"; }

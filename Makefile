@@ -207,6 +207,7 @@ test: $(FWLOGO_TEST) build/resume.x86 app check_sm3 check_geo check_nine all bui
 	build/fuzz_snap 20 20261218
 	python3 tests/check_resume.py
 	SF_AVX=1 python3 tests/check_resume.py
+	SF_AVX=0 python3 tests/check_resume.py
 	python3 tests/check_status.py
 	if [ -n "$$BIGRESUME" ]; then python3 tests/check_restore.py; fi
 	build/check_hda

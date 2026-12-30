@@ -692,9 +692,9 @@ static void cpuid(CPU *c) {
         b = 0x00000800 | ncpu << 16 | c->id << 24;
         cx = 1 | 1 << 1 | 1 << 25 | 1 << 9 | 1 << 19 | 1 << 20 | 1 << 22 | 1 << 23 | 1 << 13 | 1 << 17 | 1 << 24 | 1u << 31; // PCLMULQDQ, AES, CX16, PCID, TSC deadline, hypervisor
         d = 1 << 0 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 6 | 1 << 8 | 1 << 9 | 1 << 11 | 1 << 12 | 1 << 7 | 1 << 14 | 1 << 13 | 1 << 23 | 1 << 15 | 1 << 16 | 1 << 19 | 1 << 24 | 1 << 25 | 1 << 26 | (ncpu > 1) << 28;
-        if (interp_avx)
+        if (interp_avx && c->efer & 0x400) // a 32-bit system gets none of it
             cx |= 1 << 26 | (c->cr4 >> 18 & 1) << 27; // XSAVE, and OSXSAVE as CR4 has it
-        if (interp_avx == 2)
+        if (interp_avx == 2 && c->mode == 8) // 32-bit code is not told: the JIT leaves its AVX to the interpreter, so SSE is far faster there
             cx |= 1 << 28 | 1 << 12 | 1 << 29; // AVX, FMA, F16C
         break;
     case 2: a = 0x00feff01; break;
@@ -709,7 +709,7 @@ static void cpuid(CPU *c) {
     case 7:
         if (!sub)
             b = 1 << 3 | 1 << 8 | 1 << 9 | 1 << 10, d = 1 << 29; // INVPCID, which Windows wants before it turns on PCIDs; fast REP MOVSB; IA32_ARCH_CAPABILITIES
-        if (!sub && interp_avx == 2)
+        if (!sub && interp_avx == 2 && c->mode == 8)
             b |= 1 << 5; // AVX2
         if (!sub && interp_sha)
             b |= 1 << 29; // SHA
@@ -718,7 +718,7 @@ static void cpuid(CPU *c) {
         a = !sub ? 0 : sub == 1 ? 3 : 0, b = !sub ? 1 : sub == 1 ? ncpu : 0, cx = sub < 2 ? sub | (sub + 1) << 8 : sub, d = c->id;
         break;
     case 0xd: // XSAVE areas: x87, SSE and the upper halves of YMM
-        if (!interp_avx)
+        if (!interp_avx || !(c->efer & 0x400))
             break;
         if (!sub)
             a = 7, b = c->xcr0 & 4 ? 832 : 576, cx = 832;
@@ -2142,7 +2142,7 @@ int avx_dst(const Insn *i) { // the XMM register that is written, and so loses i
 int interp_sha = 1, no_afp;
 __attribute__((constructor)) static void avx_env(void) {
     const char *e = getenv("SF_AVX");
-    interp_avx = e && (*e == '1' || *e == '2') ? *e - '0' : 0;
+    interp_avx = e && *e >= '0' && *e <= '2' ? *e - '0' : 2;
     const char *s = getenv("SF_SHA");
     interp_sha = !(s && !strcmp(s, "0"));
     int afp = 0;

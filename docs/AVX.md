@@ -1,8 +1,8 @@
 # AVX and AVX2: what is there, and the order to add the rest
 
 Stage one decodes and interprets the 128-bit AVX instructions. Stage two adds the 256-bit registers and XSAVE, which
-systems save them with. Stage three adds the 256-bit instructions, AVX2, FMA and F16C. All are from 2026-12-23, **off by
-default**, and then nothing changes for guests. Stage four translates most of them in the JIT. The purpose is programs that need
+systems save them with. Stage three adds the 256-bit instructions, AVX2, FMA and F16C. All are from 2026-12-23. Stage four
+translates most of them in the JIT. **On by default since 2026-12-29**, on Macs with FEAT_AFP (M4 and later); others have no AVX. The purpose is programs that need
 AVX, not speed: Apple's vector units are 128 bits wide, so a 256-bit instruction takes two of each step.
 
 ## What exists today
@@ -22,10 +22,10 @@ AVX, not speed: Apple's vector units are 128 bits wide, so a 256-bit instruction
 - **XSAVE** (`xstate` in `src/interp.c`): XSAVE, XSAVEOPT, XRSTOR, XGETBV and XSETBV for x87, SSE and AVX state. XSAVEOPT leaves
   out what is in its first state, not what has not changed since XRSTOR. XSAVEC and XSAVES are not there.
 - **Suspend files**: the new state is a record of its own (`avx.N`), written only with AVX on, so older files still load. A
-  machine cannot resume with the switch in the other position.
-- **The switch**: `SF_AVX=1` in the environment turns it all on, and CPUID then has XSAVE, OSXSAVE and leaf 0xD, but not AVX.
-  `SF_AVX=2` also puts AVX, AVX2, FMA and F16C in CPUID, so programs use them.
-  Otherwise every one of these instructions is `#UD`, as before.
+  resumed machine keeps the AVX it was suspended with, whatever the switch says; only a Mac without FEAT_AFP refuses one with AVX.
+- **The switch**: `SF_AVX=2`, the default, puts XSAVE, OSXSAVE, leaf 0xD, AVX, AVX2, FMA and F16C in CPUID, so programs use them.
+  `SF_AVX=1` runs the instructions but hides all except XSAVE. With `SF_AVX=0` every one of them is `#UD`.
+  CPUID in 32-bit code never names AVX, AVX2, FMA or F16C: they are not translated there, so SSE is much faster. A 32-bit system does not see XSAVE either.
 - **JIT** (`src/avxjit.h`): in 64-bit code with 64-bit addresses. The low halves are ARM's v0-v15, as for SSE, and the SSE
   translation does each half. The high halves stay in `CPU.yh` and are loaded and stored around each instruction; `yzero`
   remembers which of them the block has cleared. A block looks once at `CPU.avx_slow` (set from CR0.TS, CR4.OSXSAVE and XCR0

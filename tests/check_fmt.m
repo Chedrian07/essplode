@@ -303,6 +303,23 @@ static void pixels(void) {
         }
         T(f ? ((u32 *)m)[0] == 0x3f000000 && ((u32 *)m)[1] == 0x5a : *(u32 *)m == 0x5a800000);
     }
+    // Shaders find the stencil of a depth texture in the second channel.
+    for (int f = 0; f < 2; f++)
+        for (int k = 0; k < 3; k++) { // plain, one slice of an array, smoothed
+            u32 fmt = f ? 20 : 45;
+            Res *r = mkres(f ? 19 : 44, 0x48, 4, 4, 1, k == 2 ? 4 : 1, k == 1 ? 3 : 1);
+            T(r != nil);
+            if (!r)
+                continue;
+            RView *d = mkview(r, SFV_DSV, fmt, 0), *s = mkview(r, SFV_SRV, fmt + 2, 0);
+            d->layer = s->layer = k == 1 ? 2 : 0;
+            add_clear(view_texture(d, 0), -1, 3, (double[]){0.5, 0x5a, 0, 0});
+            flushcmd();
+            static const char *decl[] = {"texture2d<uint> t [[texture(0)]]", "texture2d_array<uint> t [[texture(0)]]", "texture2d_ms<uint> t [[texture(0)]]"};
+            static const char *expr[] = {"t.read(uint2(1,2))", "t.read(uint2(1,2),0)", "t.read(uint2(1,2),3)"};
+            static const u8 dim[] = {3, 8, 4};
+            T(rdtex(view_texture(s, dim[k]), decl[k], expr[k], 1, nil, uo) && uo[1] == 0x5a && uo[2] == 0 && uo[3] == 1);
+        }
     // BGRA sRGB sampling order and writing
     {
         Res *r = mkres(90, 0x28, 4, 4, 1, 1, 1);

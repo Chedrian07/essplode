@@ -3,6 +3,7 @@ title Superfast graphics driver
 ver | find " 6.1." >nul && goto win7
 ver | find " 6.0." >nul && goto vista
 if /i "%~1"=="/q" goto go
+if /i "%~1"=="/power" goto powerlater
 net session >nul 2>&1 || (powershell -noprofile -command "Start-Process '%~f0' -Verb RunAs" & exit /b)
 echo.
 rem setup.cmd /q: no questions, no restart (Windows 11 setup runs it, see windows11.sh)
@@ -67,26 +68,10 @@ rem sftools connects drive Z: when a folder is shared. Earlier versions ran net 
 rem opened over the user's work about two minutes after the start and took the keyboard.
 if exist "%ProgramFiles%\Superfast\sftools.exe" reg delete HKLM\Software\Microsoft\Windows\CurrentVersion\Run /v Mac /f >nul 2>&1
 set step=power
-rem Suspend in Superfast presses the sleep button: Windows hibernates and the next start resumes. No fast startup, so Shut Down really shuts down.
-rem A reduced hiberfile supports fast startup only. Use the sleep button setting GUID for AC and DC.
-set "sleepbutton=96996bc0-ad50-47ec-923b-6f41874dd9eb"
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f >nul
-powercfg /hibernate on >nul || goto powerwarn
-powercfg /hibernate /type full >nul || goto powerwarn
-powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS %sleepbutton% 2 >nul || goto powerwarn
-powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS %sleepbutton% 2 >nul || goto powerwarn
-powercfg /setactive SCHEME_CURRENT >nul || goto powerwarn
-rem The other plans too, if this Windows has them
-for %%s in (SCHEME_BALANCED SCHEME_MIN SCHEME_MAX) do (
-  powercfg /setacvalueindex %%s SUB_BUTTONS %sleepbutton% 2 >nul 2>&1
-  powercfg /setdcvalueindex %%s SUB_BUTTONS %sleepbutton% 2 >nul 2>&1
-)
-rem Turning hibernation on can turn fast startup back on
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f >nul
-goto driver
-:powerwarn
+call :power && goto driver
+rem Windows' own setup runs this before power settings can change. Its answer file runs the copy below with /power at the first sign-in.
+if /i "%~1"=="/q" (mkdir "%ProgramFiles%\Superfast" >nul 2>&1 & copy /y "%~f0" "%ProgramFiles%\Superfast\setup.cmd" >nul 2>&1 & goto driver)
 echo  Warning - could not configure Suspend or Fast Startup. Continuing driver installation.
-echo power settings failed>\\.\COM1
 :driver
 set step=pnputil
 pnputil /add-driver "%~dp0sfkm.inf" /install
@@ -95,6 +80,8 @@ if errorlevel 259 if not errorlevel 260 goto good
 if errorlevel 3010 if not errorlevel 3011 goto good
 goto bad
 :good
+rem OpenGL is extra: the driver works without it
+if exist "%~dp0opengl.cmd" call "%~dp0opengl.cmd" || echo opengl failed>\\.\COM1
 if /i "%~1"=="/q" (echo installed>\\.\COM1& exit /b 0)
 echo.
 echo  Done. Windows restarts in 10 seconds.
@@ -102,12 +89,41 @@ echo installed>\\.\COM1
 shutdown /r /t 10
 exit /b
 :bad
-if /i "%~1"=="/q" (echo failed at %step% %errorlevel%>\\.\COM1& exit /b 1)
+if /i "%~1"=="/q" (>\\.\COM1 echo failed at %step% %errorlevel%& exit /b 1)
 echo.
 echo  That did not work. remove.cmd removes the driver but leaves the power settings in place.
 echo failed>\\.\COM1
 pause
 exit /b
+rem setup.cmd /power: only the power settings
+:powerlater
+call :power && echo power settings done>\\.\COM1
+exit /b
+:power
+rem Suspend in Superfast presses the sleep button: Windows hibernates and the next start resumes. No fast startup, so Shut Down really shuts down.
+rem A reduced hiberfile supports fast startup only. Use the sleep button setting GUID for AC and DC.
+set "sleepbutton=96996bc0-ad50-47ec-923b-6f41874dd9eb"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f >nul
+set what=hibernate
+powercfg /hibernate on >nul || goto powerwarn
+set what=hiberfile
+powercfg /hibernate /type full >nul || goto powerwarn
+set what=button
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS %sleepbutton% 2 >nul || goto powerwarn
+powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS %sleepbutton% 2 >nul || goto powerwarn
+set what=scheme
+powercfg /setactive SCHEME_CURRENT >nul || goto powerwarn
+rem The other plans too, if this Windows has them
+for %%s in (SCHEME_BALANCED SCHEME_MIN SCHEME_MAX) do (
+  powercfg /setacvalueindex %%s SUB_BUTTONS %sleepbutton% 2 >nul 2>&1
+  powercfg /setdcvalueindex %%s SUB_BUTTONS %sleepbutton% 2 >nul 2>&1
+)
+rem Turning hibernation on can turn fast startup back on
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f >nul
+exit /b 0
+:powerwarn
+echo power settings failed at %what%>\\.\COM1
+exit /b 1
 :win7
 rem Windows 7 SP1: its own driver build and steps (win7\setup7.cmd)
 if not exist "%~dp0win7\setup7.cmd" (

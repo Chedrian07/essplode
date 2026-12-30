@@ -110,6 +110,8 @@ pnputil -i -a "%~dp0sfkm7.inf" > "%TEMP%\sf7.txt" 2>&1
 for /f "usebackq delims=" %%l in ("%TEMP%\sf7.txt") do >%O% echo @@%%l
 set step=sfinst7
 "%~dp0sfinst7.exe" "%~dp0sfkm7.inf" || goto bad
+rem OpenGL is extra: the driver works without it
+if exist "%~dp0..\opengl.cmd" call "%~dp0..\opengl.cmd" || >%O% echo @@setup7 opengl failed
 if defined Q (>%O% echo installed& exit /b 0)
 echo.
 echo  Done. Windows restarts in 10 seconds.

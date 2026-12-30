@@ -10,7 +10,9 @@ import time
 os.environ["HDA_MUTE"] = "1"
 binary = "build/superfast"
 guest = "build/resume.x86"
-avx = os.environ.get("SF_AVX") == "1"  # run it again with this: YMM registers and XCR0 come back too
+avx = os.environ.get("SF_AVX", "2")  # run it again with 1 and 0: YMM registers and XCR0 come back too, or there are none
+noafp = os.environ.get("SF_NOAFP", "0") != "0" or sp.run(["sysctl", "-n", "hw.optional.arm.FEAT_AFP"], capture_output=True).stdout.strip() != b"1"
+other = dict(os.environ, SF_AVX="2" if avx == "0" else "0")  # a machine keeps the AVX it was suspended with
 
 def run(step, args, timeout, **kw):
     try:
@@ -32,8 +34,8 @@ with tempfile.TemporaryDirectory() as tmp:
     expect(step, r, 0)
     expected = r.stdout
     assert expected == b"running\n6272468dee173c10\n", f"{step}: expected cold output, got stdout={expected!r} stderr={r.stderr!r}"
-    def freeze(args, snap, step, first=False):
-        with sp.Popen(args, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE) as p:
+    def freeze(args, snap, step, first=False, env=None):
+        with sp.Popen(args, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE) as p:
             err = b""
             try:
                 prefix = b""
@@ -69,10 +71,11 @@ with tempfile.TemporaryDirectory() as tmp:
     bad = run(step, [binary, "-r", path, guest], 30, env=managed)
     assert path.exists(), f"{step}: snapshot {path} was consumed by a refused restore"
     expect(step, bad, 1, b"CPU count")
-    step = "bad restore (AVX switched)"
-    bad = run(step, [binary, "-r", path, *cmd[1:]], 30, env=dict(managed, SF_AVX="0" if avx else "1"))
-    assert path.exists(), f"{step}: snapshot {path} was consumed by a refused restore"
-    expect(step, bad, 1, b"machine configuration")
+    if avx != "0" and not noafp:
+        step = "bad restore (AVX on a chip without FEAT_AFP)"
+        bad = run(step, [binary, "-r", path, *cmd[1:]], 30, env=dict(managed, SF_NOAFP="1"))
+        assert path.exists(), f"{step}: snapshot {path} was consumed by a refused restore"
+        expect(step, bad, 1, b"machine configuration")
     step = "bad restore (SHA switched)"
     bad = run(step, [binary, "-r", path, *cmd[1:]], 30, env=dict(managed, SF_SHA="1" if os.environ.get("SF_SHA") == "0" else "0"))
     assert path.exists(), f"{step}: snapshot {path} was consumed by a refused restore"
@@ -80,10 +83,10 @@ with tempfile.TemporaryDirectory() as tmp:
     for n in range(2):  # restore mid-run and suspend again
         nxt = root / f"mid run {n + 1}.snap"
         step = f"freeze restore {n + 1}"
-        freeze([binary, "-r", path, *cmd[1:]], nxt, step)
+        freeze([binary, "-r", path, *cmd[1:]], nxt, step, env=other if n else None)
         path = nxt
         assert path.stat().st_size < 4 << 20, f"{step}: snapshot {path} is {path.stat().st_size} bytes, expected < 4 MiB"
-    file_sleep = 1 if avx else 25
+    file_sleep = 25 if avx == "2" else 1
     time.sleep(file_sleep)  # longer than the guest timeout (20s, guest/resume.c), invisible to RDTSC
     step = f"final restore (after {file_sleep}s on disk)"
     r = run(step, [binary, "-r", path, *cmd[1:]], 60, stdin=sp.DEVNULL, env=dict(os.environ, CUMPUTE_SUSPEND_FILE=str(path)))

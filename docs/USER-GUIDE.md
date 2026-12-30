@@ -175,7 +175,8 @@ install or update them on any machine:
 On Windows, setup turns on test-signing mode because the graphics driver is
 signed with a test certificate; Windows may show a small "Test Mode" watermark.
 Setup also raises the graphics hang timeout to 60 seconds so shader compilation
-does not reset the driver. To remove the Windows driver, run `remove.cmd` from
+does not reset the driver. On Windows 7, 10 and 11 it also adds OpenGL 3.3, which
+counts from the restart. To remove the Windows driver, run `remove.cmd` from
 the same disc as administrator and restart.
 
 If Essplode says that this copy is incomplete, download it again. If you built

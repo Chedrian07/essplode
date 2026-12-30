@@ -1382,6 +1382,12 @@ final class MachineStore {
             if let items = try? fm.contentsOfDirectory(at: drvCD, includingPropertiesForKeys: nil) {
                 for item in items { try copyReplacing(item, stage.appendingPathComponent(item.lastPathComponent)) }
             }
+            // The app keeps the OpenGL files only on the guest tools disc (app/build.sh).
+            if fm.fileExists(atPath: stage.appendingPathComponent("opengl.cmd").path),
+               !["sfgl.dll", "sfgl32.dll"].allSatisfy({ fm.fileExists(atPath: stage.appendingPathComponent($0).path) }) {
+                let out = try runTool("/usr/bin/tar", ["-xf", try guestToolsISO().path, "-C", stage.path, "sfgl.dll", "sfgl32.dll"])
+                if out.status != 0 { throw EssplodeError.message(Self.incomplete("sfgl.dll")) }
+            }
             for rel in ["drv/cd/setup.cmd", "drv/cd/remove.cmd", "tools/win11/startup.nsh"] {
                 let src = repo.appendingPathComponent(rel)
                 if fm.fileExists(atPath: src.path) {

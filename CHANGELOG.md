@@ -2,6 +2,20 @@
 
 What changed in Essplode, newest first. It was called Cumpute until 1.0 Public Beta.
 
+## 1.0 Public Beta 4
+
+- OpenGL 3.3 in Windows 7, 10 and 11, drawn by the Mac's GPU, for 64-bit and 32-bit programs. In a Windows you already have, choose
+  Install Guest Tools once more.
+- 3D games pause much less when something is drawn for the first time: the Mac prepares new shaders about ten times faster.
+- Dark rooms in some 3D games are lit as they should be, and films in Unity games such as Hollow Knight play instead of staying black. In a
+  Windows you already have, choose Install Guest Tools once more.
+- After an update, an app file that is still called Cumpute.app becomes Essplode.app, unless there is an Essplode.app next to it.
+- On a Mac with an M4 or newer, 64-bit programs can use AVX, AVX2, FMA and F16C. Some newer games and programs need them. A machine
+  suspended in an older version resumes without them and gets them the next time it starts.
+- New Windows 10 and 11 machines get their power settings right: the installer set them too early, and Windows ignored them.
+- Some games run faster, among them ArcticEggs and others made with Godot 4.
+- Old programs that use the processor's x87 maths get the right remainder flags, errors and saved state. Thanks to Chedrian07.
+
 ## 1.0 Public Beta 3
 
 - A new icon, and new lettering for the name in the app, in the install window and on the screen a machine shows when it starts.

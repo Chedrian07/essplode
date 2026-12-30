@@ -54,6 +54,7 @@ typedef struct {
     D3D10DDI_HRTCORELAYER core;
     const D3D11DDI_CORELAYER_DEVICECALLBACKS *um;
     int d3d11;
+    int unity; // see by_unity
     HANDLE context, adapter;
     sf32 *buf, pos, max;       // in words
     D3DDDI_ALLOCATIONLIST *list;
@@ -1240,9 +1241,12 @@ static HRESULT __stdcall resolve_shared(DXGI_DDI_ARG_RESOLVESHAREDRESOURCE *a) {
 
 /* ---- devices ---- */
 static void APIENTRY relocate(D3D10DDI_HDEVICE h, struct D3D11DDI_DEVICEFUNCS *f) {}
+static LONG unity_devices; // see by_unity
 static void APIENTRY destroy_device(D3D10DDI_HDEVICE h) {
     Dev *v = DEV(h);
     say(v, "sfum: end of a device\n");
+    if (v->unity)
+        InterlockedDecrement(&unity_devices);
 #ifdef SAY
     if (last_dev == v)
         last_dev = 0;
@@ -1476,12 +1480,32 @@ static void funcs10(D3D10_1DDI_DEVICEFUNCS *f) {}
 static int is10_0(UINT i) { return 0; }
 static void funcs10_0(D3D10DDI_DEVICEFUNCS *f) {}
 #endif
+// Whether the engine Unity is making this device itself. It plays films on a second device of its own, which must share its pictures with
+// the game's. It counts on a video processor for that, except on two makers' cards, and there is none here: the films stay black. Refused
+// that device, Unity decodes to memory, which works.
+static int by_unity(void) {
+    void *at[40];
+    HMODULE unity = GetModuleHandleA("UnityPlayer.dll"), d3d11 = GetModuleHandleA("d3d11.dll"), dxgi = GetModuleHandleA("dxgi.dll"), self = 0, m;
+    if (!unity)
+        return 0;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)by_unity, &self);
+    for (int i = 0, n = CaptureStackBackTrace(0, 40, at, 0); i < n; i++) { // the first one outside Direct3D
+        if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)at[i], &m))
+            return 0;
+        if (m != self && m != d3d11 && m != dxgi)
+            return m == unity;
+    }
+    return 0;
+}
 static SIZE_T APIENTRY size_device(D3D10DDI_HADAPTER h, const D3D10DDIARG_CALCPRIVATEDEVICESIZE *a) { early("sfum: size_device interface %x version %x", a->Interface, a->Version); return sizeof(Dev); }
 static HRESULT APIENTRY create_device(D3D10DDI_HADAPTER h, D3D10DDIARG_CREATEDEVICE *a) {
     Dev *v = DEV(a->hDrvDevice);
     early("sfum: create_device interface %x version %x", a->Interface, a->Version);
     if (a->Interface != D3D11_1_DDI_INTERFACE_VERSION && a->Interface != D3D11_0_DDI_INTERFACE_VERSION && a->Interface != D3D11_0_7_DDI_INTERFACE_VERSION && a->Interface != D3D11_0_vista_DDI_INTERFACE_VERSION && !is10(a->Interface) && !is10_0(a->Interface))
         return E_NOINTERFACE;
+    int unity = by_unity();
+    if (unity && InterlockedCompareExchange(&unity_devices, 0, 0) > 0)
+        return DXGI_ERROR_UNSUPPORTED;
     memset(v, 0, sizeof *v);
     v->cb = *a->pKTCallbacks, v->dxgi = a->DXGIBaseDDI.pDXGIBaseCallbacks, v->rt = a->hRTDevice, v->core = a->hRTCoreLayer, v->um = a->p11UMCallbacks, v->adapter = h.pDrvPrivate;
     v->d3d11 = !is10(a->Interface) && !is10_0(a->Interface);
@@ -1517,6 +1541,8 @@ static HRESULT APIENTRY create_device(D3D10DDI_HADAPTER h, D3D10DDIARG_CREATEDEV
     last_dev = v;
 #endif
     say(v, "sfum: device, interface %x version %x flags %x\n", a->Interface, a->Version, a->Flags);
+    if (unity)
+        v->unity = 1, InterlockedIncrement(&unity_devices);
     return S_OK;
 }
 static HRESULT APIENTRY close_adapter(D3D10DDI_HADAPTER h) { early("sfum: close_adapter", 0, 0); return S_OK; }

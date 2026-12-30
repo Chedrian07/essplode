@@ -15,7 +15,7 @@ half() { # TARGET NAME DEFINES...
 }
 half x86_64 $U /D_AMD64_ /D_WIN64 /DAMD64 $X
 $LD /nologo /dll /noentry /nodefaultlib /machine:x64 /release /out:out/$U.dll out/$U.obj /libpath:$L/um/x64 kernel32.lib
-half i686 ${U}32 /D_X86_ -msse2 $X
+half i686 ${U}32 /D_X86_ /Oy- -msse2 $X # frame pointers, for by_unity's walk
 # The kit here has no 32-bit libraries: one is made from the functions that are used
 { echo LIBRARY KERNEL32.dll; echo EXPORTS; $LLVM/llvm-nm -u out/${U}32.obj | awk '{print $2}' | sed -n 's/^__imp__//p'; } > out/k32.def
 $LLVM/llvm-dlltool -k -m i386 -d out/k32.def -l out/k32.lib

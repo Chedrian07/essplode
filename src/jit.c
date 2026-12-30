@@ -2020,7 +2020,8 @@ static int sse_ok(const Insn *i) {
     case 0x50: return px < 2 && !i->mem;
     case 0x5b: return px < 3;
     case 0xe6: return px != 0;
-    case 0x6e: case 0xd6: case 0xf4: case 0xf5: case 0xf6: case 0xe4: case 0xe5: case 0x63: case 0x67: case 0x6b: case 0xc4: return px == 1;
+    case 0xd6: return px == 1 || (px > 1 && !i->mem); // MOVQ; MOVQ2DQ and MOVDQ2Q
+    case 0x6e: case 0xf4: case 0xf5: case 0xf6: case 0xe4: case 0xe5: case 0x63: case 0x67: case 0x6b: case 0xc4: return px == 1;
     case 0xd7: case 0xc5: return px == 1 && !i->mem;
     case 0xe7: return px == 1 && i->mem;
     case 0x6f: case 0x7e: case 0x7f: return px == 1 || px == 2;
@@ -2360,7 +2361,12 @@ static int sse_late(int o, int px, int d, int W, int dbl, int scalar, int slg) {
             v2(W ? N_FMOVXD : N_FMOVWS, I->rm, d);
         return 1;
     case 0xd6:
-        if (I->mem)
+        if (px == 2) { // MOVQ2DQ: the load clears the upper half
+            mmreg(1, I->rm, d);
+            mmstate(); // the register itself is only read
+        } else if (px == 3) // MOVDQ2Q
+            mmreg(0, I->reg, I->rm);
+        else if (I->mem)
             ea(3), mem_ls(3, 0, 1, d);
         else
             v3(N_ORR16B & ~(1u << 30), I->rm, d, d);

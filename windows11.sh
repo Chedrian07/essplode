@@ -14,7 +14,7 @@ user=$(id -un | tr -cd 'A-Za-z0-9._-' | cut -c1-20); user=${user:-user}
 tz=$(python3 -c 'import time; print({-8:"Pacific Standard Time",-7:"Mountain Standard Time",-6:"Central Standard Time",-5:"Eastern Standard Time",0:"GMT Standard Time",1:"W. Europe Standard Time"}.get(-time.timezone//3600,"UTC"))' 2>/dev/null)
 [ "$(readlink /etc/localtime | sed 's|.*zoneinfo/||')" = America/Phoenix ] && tz="US Mountain Standard Time"
 rm -rf build/win11-setup && mkdir -p build/win11-setup || exit 1
-cp drv/out/cd/* drv/cd/setup.cmd drv/cd/remove.cmd tools/win11/startup.nsh build/win11-setup/ || exit 1
+cp -R drv/out/cd/* drv/cd/setup.cmd drv/cd/remove.cmd tools/win11/startup.nsh build/win11-setup/ || exit 1
 sed -e "s/@USER@/$user/g" -e "s/@TZ@/${tz:-UTC}/" tools/win11/autounattend.xml > build/win11-setup/autounattend.xml
 rm -f build/win11-setup.iso; hdiutil makehybrid -quiet -iso -joliet -default-volume-name SETUP -o build/win11-setup.iso build/win11-setup || exit 1
 mkdir -p $VM; [ -p build/ctl-$VM ] || mkfifo build/ctl-$VM

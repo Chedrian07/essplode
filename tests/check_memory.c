@@ -16,7 +16,7 @@ int net_82573(void) { return 0; } // suspend.o asks which network card the machi
 static CPU cpu;
 CPU *cpus[MAXCPU];
 int ncpu = 1, pc_hyperv, pc_hpet;
-int interp_avx, interp_sha = 1;
+int interp_avx, interp_sha = 1, no_afp;
 u64 host_ns(void) { return 0; }
 void flags_to_arm(CPU *c) { (void)c; }
 void pc_vp_get(int id, VpState *v, struct Partition *p) { (void)id, (void)v, (void)p; }

@@ -183,7 +183,7 @@ static int helper(NSString *name) {
     NSError *err = nil;
     if (!lib) {
         MTLCompileOptions *opt = [MTLCompileOptions new];
-        opt.mathMode = MTLMathModeSafe;
+        set_shader_options(opt);
         lib = [dev newLibraryWithSource:@(geo_source) options:opt error:&err];
         kernels = [NSMutableDictionary dictionary];
     }

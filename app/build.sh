@@ -103,6 +103,7 @@ if [ -f build/driver.iso ]; then
     cp -R tools/linux/autoinstall tools/linux/kickstart "$set/tools/linux/"
     for f in install.sh sfagent.c sfagent.service sfresize sfresize-gnome README.md; do cp "tools/linux/$f" "$set/tools/linux/"; done
     chmod -R u+rwX,go+rX "$set"
+    rm -f "$set/drv/out/cd/sfgl.dll" "$set/drv/out/cd/sfgl32.dll" # big, and in driver.iso already: createMachine takes them from there
     for f in sfkm.inf win7/setup7.cmd vista/setup6.cmd; do
         [ -f "$set/drv/out/cd/$f" ] || { echo "build/driver.iso has no $f (see drv/cd.sh)" >&2; [ -z "$DMG" ] || exit 1; }
     done

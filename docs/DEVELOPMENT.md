@@ -36,6 +36,7 @@ The Windows driver and tools cross-compile on macOS with Homebrew LLVM (`llvm@22
 - **Windows 7 / Vista drivers**: `sh drv/build7.sh`, `W7=1 sh drv/buildum.sh`, then `sh drv/cd7.sh`; for Vista, `VISTA=1` before each of the three (instead of `W7=1`) (generates SHA-1 signed packages and catalogs via `drv/mkcat7.py` without needing Windows).
 - **Windows XP 2D driver**: `sh drv/xp/build.sh`.
 - **Windows guest tools (`sftools.exe`)**: `sh tools/guest/build.sh`.
+- **OpenGL for Windows guests**: `sh drv/gl/build.sh mesa-26.3.3.tar.xz` on Linux with podman or docker, then `sfgl.dll`, `sfgl32.dll` and `Mesa-License.txt` in `drv/out/gl/` ([drv/gl/README.md](../drv/gl/README.md)). Without them the disc has no OpenGL.
 - **Guest Tools ISO (`build/driver.iso`)**: `sh drv/cd.sh` (bundles the Windows drivers, `sftools.exe`, `tools/linux/`, and `tools/haiku/`). Never commit `drv/key/`.
 - **Windows 10/11 catalog (`sfkm.cat`)**: needs `makecat.exe` (x64 Windows SDK) inside a Windows guest. Put `makecat`, `sfkm.inf`, `sfkm.sys`, `sfum.dll`, `sfum32.dll`, and a CDF naming those four into a `SHARE` folder, fetch them from `http://10.0.2.2/`, run `makecat -v`, upload the resulting `sfkm.cat` back, place the files in `drv/out/cat/`, and run `drv/cd.sh`.
 
@@ -64,9 +65,8 @@ Run host tests (`make test`) before booting any guest VM. See [TESTING.md](TESTI
   5. Changes to Haiku `sfshare`: `tests/sfshare/check.sh` (Linux only, not in `make test`).
 - **3D driver and Metal renderer (`src/render.m`, `src/sm4.c`, `src/sm3.c`, `src/expand.h`, `src/geo.h`, `drv/`)**:
   1. `make check_sm3 check_geo check_nine check_fences check_fmt` (all run in `make test`; `check_geo` also tests `SF_SWAP=now`).
-  2. With `MTL_SHADER_VALIDATION=1`, pass `GPU_NO_ARCHIVE=1` to `check_geo` to avoid a Metal pipeline-archive loader crash.
-  3. Rebuild `build/driver.iso` (`drv/cd.sh`) whenever `drv/` or `tools/guest/` changes, and test host + guest changes together.
-  4. Guest 3D checks: `sh tools/check/all.sh --gfx build/superfast` (Solitaire and Lil Gator) and `tests/win/cbhandles.c` in Windows for D3D11 object-handle release.
+  2. Rebuild `build/driver.iso` (`drv/cd.sh`) whenever `drv/` or `tools/guest/` changes, and test host + guest changes together.
+  3. Guest 3D checks: `sh tools/check/all.sh --gfx build/superfast` (Solitaire and Lil Gator) and `tests/win/cbhandles.c` in Windows for D3D11 object-handle release.
 - **Essplode app (`app/`)**:
   1. `make app && sh tests/check_app.sh` (included in `make test`; compares `--print-command` against `windows.sh` and tests settings, disks, and locks headlessly).
   2. After changes to `app/HaikuDisk.swift`, install Haiku from an ISO into a newly created machine and boot it without the ISO (`all.sh` only boots an already-installed image).
@@ -88,7 +88,7 @@ Run host tests (`make test`) before booting any guest VM. See [TESTING.md](TESTI
 - `NO_BATCH=1`, `NO_REVIVE=1`, `NO32=1`, `CODE1_MB=N`, `RELOC=...`: disable batch translation, disable JIT revival, interpret 32-bit code, cap code-area size in MiB, or control relocatable blocks (`src/jit.c`).
 - `BIGPAGES=1`: use 2 MiB pages throughout on bare metal (`src/main.c`).
 - `HV_MMAP=1`, `GRANULE16=1`: fall back to `mmap` instead of `hv_vm_allocate`, or 16 KiB IPA granule (`src/hv.c`).
-- `SF_AVX=1|2`, `SF_SHA=0`, `SF_NOAFP=1`: enable AVX/XSAVE (`1`: XSAVE in CPUID; `2`: AVX/AVX2/FMA/F16C in CPUID), disable SHA-NI, or force no `FEAT_AFP` (`src/interp.c`).
+- `SF_AVX=0|1|2`, `SF_SHA=0`, `SF_NOAFP=1`: choose AVX/XSAVE (`0`: none; `1`: XSAVE in CPUID; `2`, the default: AVX/AVX2/FMA/F16C in CPUID, for 64-bit code), disable SHA-NI, or force no `FEAT_AFP` (`src/interp.c`).
 
 ### Devices, suspend and window
 
@@ -112,7 +112,7 @@ Run host tests (`make test`) before booting any guest VM. See [TESTING.md](TESTI
 
 - `GPU_LOG=1|2|3`: renderer trace logging (level 3 logs every resource create/destroy).
 - `GPU_STATS=1`: print fence-wait reasons (`private_draw` in `src/render.m`) and renderer statistics.
-- `GPU_COLD=1`, `GPU_NO_ARCHIVE=1`, `GPU_NO_PREFLIGHT=1`: bypass shader/pipeline caches or background pre-compilation (`src/render.m`).
+- `GPU_COLD=1`, `GPU_NO_PREFLIGHT=1`: bypass shader/pipeline caches or background pre-compilation (`src/render.m`).
 - `GPU_LATE=1`, `GPU_LEAD=N`: adjust submission pacing (`src/render.m`).
 - `SF_SHADERSTAT=1`: count shader compiles and longest submission stalls (`src/render.m`).
 - `SF_NO_DYNLIB=1`, `SF_SWAP=0|now`: disable the shared Metal helper library, or disable/force background inlined pixel-shader swaps (`src/render.m`).
@@ -125,7 +125,7 @@ For runtime feature switches (`VGPU`, `XHCI`, `SF_TABLET`, `UHCI`, `USB_CAPTURE`
 ### Technical state
 
 - **Shared code cache**: 4 GiB (`SH_SIZE` in `src/mmu.h`), 8 × 128 MiB code areas (`NAREAS`), 6M blocks (`MAXBLOCKS`), 20M links (`MAXLINKS`), 128M maps (`MAXMAPS` in `src/link.h`), and a 128K-entry per-core jump cache (`E_JC`). Batch translation (`translate_batch`) publishes up to 8 reachable blocks on a cold CPL 3 page; JIT revival (`src/revive.h`) revives unchanged code (~4% fewer translations on a Windows 11 boot). Fast-path device register reads (local APIC, HPET, PCI config, NIC/AHCI reads) avoid stopping vCPUs or taking `pc_lock`, cutting vCPU-stopping accesses on a 4-minute Windows 11 boot from ~3.5M to ~1.1M.
-- **ISA extensions**: AES-NI and PCLMULQDQ (legacy SSE forms in `packed_ext`, 6–8× faster in `openssl speed`), SHA-NI (default on, `sha256_fuse` in `src/jit.c`), and opt-in AVX/AVX2/FMA/F16C (`SF_AVX=1|2`, `src/avx.h`, `src/avxjit.h`; see [AVX.md](AVX.md)).
+- **ISA extensions**: AES-NI and PCLMULQDQ (legacy SSE forms in `packed_ext`, 6–8× faster in `openssl speed`), SHA-NI (default on, `sha256_fuse` in `src/jit.c`), and AVX/AVX2/FMA/F16C (on by default with `FEAT_AFP`, `SF_AVX=0|1|2`, `src/avx.h`, `src/avxjit.h`; see [AVX.md](AVX.md)).
 - **3D driver**: version 2.0.0.9 (`drv/sfkm.inf`; 2.0.0.10 for Windows 7, `drv/sfkm7.inf`), WDDM D3D11.1 and D3D9 (64-bit and 32-bit). Dynamic buffers ≥ 64 KiB use `MEM_WRITE_WATCH` (`drv/sfum.c`) so `Unmap` only scans modified pages. `drv/sfum.c` calls `pfnPerformAmortizedProcessingCb` so D3D11 releases destroyed objects before hitting `OBJ_MAX`. BAR 0 is 128 MiB (`Q35_FB`, 64 MiB on XP and older snapshots), supporting up to 3840×2160 with Retina EDID scaling (`R_SCALE`). Full-screen RGBA/10-bit to BGRA `SFC_COPY` and `SFC_RESOLVE` are converted by `recolour()` (`src/render.m`). Shaders link a shared Metal helper library on first use and compile inlined pixel-shader replacements in the background (`swap_later`/`swap_pipelines`).
 - **Guests**: Windows 11, 10, 7 SP1, Vista SP1/2, Windows XP x64 (experimental, SeaBIOS), Ubuntu, Fedora, and Haiku R1/beta6 (with virtio-gpu `VGPU=1`, `sfshare` native userlandfs, audio, clipboard, and drag-and-drop). See [COMPAT.md](COMPAT.md).
 
@@ -139,8 +139,7 @@ For runtime feature switches (`VGPU`, `XHCI`, `SF_TABLET`, `UHCI`, `USB_CAPTURE`
   - Occasional unexplained 32-bit WOW64 crashes (e.g. `OneDrive.exe` in `RtlInitUnicodeStringEx`).
 - **3D / Metal**:
   - 16-bit float swap chains are still refused by `recolours()` (`src/render.m`).
-  - `check_geo` with `MTL_SHADER_VALIDATION=1` fails with the shared Metal library (with or without `SF_SWAP=0`, cause unknown), and crashes in Metal's archive loader without `GPU_NO_ARCHIVE=1`.
-  - Roughly half of pipelines in 3D workloads still miss the `MTLBinaryArchive` each run (covered by Metal's own cache; inspect with `GPU_LOG=2`).
+  - `check_geo` with `MTL_SHADER_VALIDATION=1` fails with the shared Metal library (with or without `SF_SWAP=0`, cause unknown).
   - `build/check_gpu_pci` in `make test-gpu` fails to link (see [TESTING.md](TESTING.md)).
   - Windows 7 can leave newly grown screen area black after a resize until something draws there.
 - **Devices, tools and guests**:

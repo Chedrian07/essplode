@@ -2519,7 +2519,7 @@ static void ed_test_hook(const char *nm, int osz, int cnt, const u8 *code, int l
 /* SSE edge values: NaN payloads, signalling NaNs, denormals under every MXCSR
    rounding/FTZ/DAZ combination, PACK saturation, PSHUFB indexes, ROUND modes.
    One instruction at a time, JIT against the interpreter. */
-typedef struct { Xmm x[16]; u64 r[16], mm[8]; u32 fl, mx; u8 mem[64]; u64 nexc; int halted; } SeRes;
+typedef struct { Xmm x[16]; u64 r[16], mm[8]; u32 fl, mx; u8 mem[64]; u64 nexc; int halted; u16 x87[10]; } SeRes;
 static SeRes se_ra, se_rb;
 static int se_badn, se_nn, se_shown;
 static Xmm se_x0, se_x1, se_x2;
@@ -2548,8 +2548,8 @@ static void se_setup(CPU *c) {
         c->x[j] = se_u2(0x5eed0000ull + j, 0xbeef0000ull + j);
     c->x[0] = se_x0, c->x[1] = se_x1, c->x[2] = se_x2;
     for (int j = 0; j < 8; j++)
-        c->st[j] = (F80){se_mmv[j], 0xffff};
-    c->ftw = 0xff, c->fsw = 0, c->fcw = 0x37f;
+        c->st[j] = (F80){se_mmv[j], 0x4000 + j};
+    c->ftw = 0x5a, c->fsw = 3 << 11, c->fcw = 0x37f;
     memcpy(c->r, se_gpv, sizeof c->r);
     c->r[RBX] = DATA_VA + 0x4000, c->r[RSP] = DATA_VA + 0xc000;
     set_rflags(c, STATUS | 0x202);
@@ -2557,7 +2557,8 @@ static void se_setup(CPU *c) {
 }
 static void se_cap(CPU *c, SeRes *o) {
     memcpy(o->x, c->x, sizeof o->x), memcpy(o->r, c->r, sizeof o->r);
-    for (int j = 0; j < 8; j++) o->mm[j] = c->st[j].m;
+    for (int j = 0; j < 8; j++) o->mm[j] = c->st[j].m, o->x87[j] = c->st[j].se;
+    o->x87[8] = c->fsw, o->x87[9] = c->ftw; // MMX marks every register used and sets TOP to 0
     o->fl = get_rflags(c) & STATUS;
     memcpy(&o->mx, dpage(c, 4) + 36, 4);
     memcpy(o->mem, dpage(c, 4) + 64, 64);
@@ -2590,7 +2591,7 @@ static void se_run(CPU *c, const u8 *code, int len) {
     se_nn++;
     if (memcmp(se_ra.x, se_rb.x, sizeof se_ra.x) || memcmp(se_ra.r, se_rb.r, sizeof se_ra.r) ||
         memcmp(se_ra.mm, se_rb.mm, sizeof se_ra.mm) || memcmp(se_ra.mem, se_rb.mem, 64) ||
-        se_ra.fl != se_rb.fl || se_ra.mx != se_rb.mx || se_ra.nexc != se_rb.nexc || se_ra.halted != se_rb.halted) {
+        memcmp(se_ra.x87, se_rb.x87, sizeof se_ra.x87) || se_ra.fl != se_rb.fl || se_ra.mx != se_rb.mx || se_ra.nexc != se_rb.nexc || se_ra.halted != se_rb.halted) {
         se_badn++;
         if (se_shown++ < 40) {
             printf("SSE edge %s mxcsr %x code", se_nm, se_mxv);
@@ -3016,6 +3017,17 @@ static int check_sse_edge(CPU *c) {
         se_rst(), se_x0 = se_b32(a4), se_x1 = se_b32(b4);
         se_rrcase(c, "PACKSSDW2", 1, 0, 0x6b, 0, 1, -1);
     }
+    // MOVQ2DQ and MOVDQ2Q: every pair of registers
+    for (int k = 0; k < 64; k++)
+        for (int px = 2; px < 4; px++) {
+            se_rst(), se_x0 = se_u2(0x0123456789abcdefull, ~0ull), se_x1 = se_u2(0x8000000000000001ull, 5), se_x2 = se_u2(~0ull, 1);
+            for (int j = 0; j < 8; j++) se_mmv[j] = 0x8123456789abcdefull * (2 * j + 1);
+            se_rrcase(c, px == 2 ? "MOVQ2DQ" : "MOVDQ2Q", px, 0, 0xd6, k >> 3, k & 7, -1);
+            for (int rex = 0x41; rex < 0x46; rex += rex == 0x41 ? 3 : 1) { // REX.B, REX.R, both: only the XMM register's number grows
+                u8 code[16] = {px == 2 ? 0xf3 : 0xf2, rex, 0x0f, 0xd6, 0xc0 | k};
+                se_run(c, code, 5 + se_end(code + 5));
+            }
+        }
     // PSHUFB, SSSE3 saturation and horizontal ops, PABS/PSIGN
     {
         u8 pa[16], pb[16] = {0, 1, 15, 16, 127, 128, 255, 129, 143, 144, 63, 64, 192, 2, 9, 17};

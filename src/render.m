@@ -3,8 +3,6 @@
 #import <objc/runtime.h>
 #include <pthread.h>
 #include <stdatomic.h>
-#include <fcntl.h>
-#include <sys/file.h>
 #include "mmu.h"
 #include "pc.h"
 #include "render.h"
@@ -23,7 +21,6 @@ static struct {
     _Atomic u64 dynlib_ns, dynlib_mode; // mode: 0 disabled, 1 compiled, 2 cached, 3 failed/fallback
     _Atomic u64 rps_count, rps_ns, rps_max_ns, rps_fail;
     _Atomic u64 cps_count, cps_ns, cps_max_ns, cps_fail;
-    _Atomic u64 arch_hit, arch_miss, arch_ns, arch_max_ns;
     _Atomic u64 cache_hit, preflight_queued, preflight_ready, preflight_waited;
     _Atomic u64 fence_wait_ns, fence_wait_max_ns, fence_sub_max_ns;
     _Atomic u64 last_report_ns;
@@ -65,22 +62,15 @@ static void shaderstat_dump(const char *why) {
     u64 cn = atomic_load_explicit(&sstat.cps_ns, memory_order_relaxed);
     u64 cm = atomic_load_explicit(&sstat.cps_max_ns, memory_order_relaxed);
     u64 cf = atomic_load_explicit(&sstat.cps_fail, memory_order_relaxed);
-    u64 ah = atomic_load_explicit(&sstat.arch_hit, memory_order_relaxed);
-    u64 am = atomic_load_explicit(&sstat.arch_miss, memory_order_relaxed);
-    u64 an = atomic_load_explicit(&sstat.arch_ns, memory_order_relaxed);
-    u64 ax = atomic_load_explicit(&sstat.arch_max_ns, memory_order_relaxed);
-    u64 at = ah + am;
     fprintf(stderr,
             "shaderstat (%s): dynlib=%s (%.2f ms) | lib=%llu avg=%.2f ms max=%.2f ms fail=%llu | "
             "rps=%llu avg=%.2f ms max=%.2f ms fail=%llu | cps=%llu avg=%.2f ms max=%.2f ms fail=%llu | "
-            "archive hit=%llu miss=%llu avg=%.2f ms max=%.2f ms | "
             "pipe cache_hit=%llu preflight_queued=%llu preflight_ready=%llu preflight_waited=%llu | "
             "fence_stall_total=%.2f ms fence_stall_max=%.2f ms submit_max=%.2f ms\n",
             why, modes[mode < 4 ? mode : 0], atomic_load_explicit(&sstat.dynlib_ns, memory_order_relaxed) / 1e6,
             lc, lc ? ln / 1e6 / lc : 0., lm / 1e6, lf,
             rc, rc ? rn / 1e6 / rc : 0., rm / 1e6, rf,
             cc, cc ? cn / 1e6 / cc : 0., cm / 1e6, cf,
-            ah, am, at ? an / 1e6 / at : 0., ax / 1e6,
             atomic_load_explicit(&sstat.cache_hit, memory_order_relaxed),
             atomic_load_explicit(&sstat.preflight_queued, memory_order_relaxed),
             atomic_load_explicit(&sstat.preflight_ready, memory_order_relaxed),
@@ -340,7 +330,8 @@ static int swz_channels(u32 format, u32 kind, u32 flags, MTLTextureSwizzle *c) {
     int x8 = (format == 88 || format == 92 || format == 93) && kind == SFV_SRV;
     u32 sw = kind == SFV_SRV ? flags >> 8 & 4095 : 0;
     int turned = kind == SFV_SRV && format == 115;
-    if (!x8 && !sw && !turned)
+    int stencil = kind == SFV_SRV && (format == 22 || format == 47); // Direct3D's is the second channel, Metal's the first
+    if (!x8 && !sw && !turned && !stencil)
         return 0;
     static const MTLTextureSwizzle map[] = {0, MTLTextureSwizzleRed, MTLTextureSwizzleGreen, MTLTextureSwizzleBlue, MTLTextureSwizzleAlpha, MTLTextureSwizzleZero, MTLTextureSwizzleOne};
     for (int i = 0; i < 4; i++) {
@@ -349,6 +340,8 @@ static int swz_channels(u32 format, u32 kind, u32 flags, MTLTextureSwizzle *c) {
             return -1;
         if (!j)
             j = i + 1;
+        if (stencil && j < 5)
+            j = j <= 2 ? 1 : j + 2;
         c[i] = map[x8 && j == 4 ? 6 : turned && j < 5 ? j % 4 + 1 : j];
     }
     return 1;
@@ -1277,53 +1270,7 @@ static void update(Res *__unsafe_unretained r, const u32 *a, const u8 *data, u64
     put_texture(r, a[0], a + 2, s, sp, sp * rows);
 }
 
-// Pipeline workers only read the startup snapshot. A serial writer adds misses
-// to its own copy, so serialization never holds up a draw or another compiler.
-// Essplode runs every machine as its own process: only the one holding the lock
-// writes (and cleans up), so machines never overwrite each other's archive.
-enum { ArchiveLimit = 64 << 20 };
-static id<MTLBinaryArchive> reader, writer;
-static NSURL *archiveURL;
-static dispatch_queue_t archiveQueue;
-static dispatch_source_t saveTimer;
-static int dirtyArchive;
-static u64 dirtySince; // a save waits for 2 s of quiet, but never more than 30 s
-static int missed; // once this run has compiled something new, the pipelines it uses are worth saving
-
-static void save_archive(void) {
-    if (!dirtyArchive) return;
-    NSFileManager *fm = NSFileManager.defaultManager;
-    NSString *tmpname = [NSString stringWithFormat:@"pipelines-tmp-%d.metallib", getpid()]; // a crash's leftover is removed by the next writer
-    NSURL *tmp = [archiveURL.URLByDeletingLastPathComponent URLByAppendingPathComponent:tmpname];
-    NSError *e = nil;
-    dirtySince = 0;
-    if ([writer serializeToURL:tmp error:&e]) {
-        if ([fm attributesOfItemAtPath:tmp.path error:NULL].fileSize > ArchiveLimit) {
-            writer = [dev newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:&e];
-            unlink(archiveURL.fileSystemRepresentation);
-            dirtyArchive = 0;
-        } else if (!rename(tmp.fileSystemRepresentation, archiveURL.fileSystemRepresentation)) {
-            dirtyArchive = 0;
-            return;
-        }
-    }
-    [fm removeItemAtURL:tmp error:NULL];
-    if (dirtyArchive) LOG(1, "gpu: cannot save binary archive: %s\n", e ? e.localizedDescription.UTF8String : "rename failed");
-}
-static void arm_save(void) { // on archiveQueue
-    dirtyArchive = 1;
-    u64 now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
-    if (!dirtySince) dirtySince = now;
-    if (now >= dirtySince + 30*NSEC_PER_SEC) { save_archive(); return; } // steady misses must not postpone it forever
-    u64 at = MIN(now + 2*NSEC_PER_SEC, dirtySince + 30*NSEC_PER_SEC);
-    dispatch_source_set_timer(saveTimer, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(at - now)), DISPATCH_TIME_FOREVER, NSEC_PER_SEC/4);
-}
-static void close_archive(void) {
-    dispatch_sync(archiveQueue, ^{ @autoreleasepool { save_archive(); } });
-}
 static id<MTLDynamicLibrary> prelude_dyn;
-static u64 prelude_hash;
-static NSString *prelude_name;
 static u64 fnv1a_update(u64 h, const char *s) {
     for (const u8 *p = (const u8 *)s; *p; p++)
         h = (h ^ *p) * 1099511628211ull;
@@ -1338,6 +1285,17 @@ static void set_math_safe(MTLCompileOptions *o) {
         o.fastMathEnabled = NO;
 #pragma clang diagnostic pop
     }
+}
+// Naming one texture type makes Metal's compiler read every member it has, about 0.1 s for each new shader in the newest
+// language. The types were smaller in 2.4, which has all that translated shaders use: the same takes 10 ms there.
+static void set_shader_options(MTLCompileOptions *o) {
+    set_math_safe(o);
+    o.languageVersion = MTLLanguageVersion2_4;
+}
+static MTLCompileOptions *own_options(void) { // for the renderer's own shaders: the first use of a second language costs 0.3 s or more
+    MTLCompileOptions *o = [MTLCompileOptions new];
+    o.languageVersion = MTLLanguageVersion2_4;
+    return o;
 }
 static void attach_prelude(id d, BOOL compute) {
     if (!prelude_dyn) return;
@@ -1361,14 +1319,14 @@ static void init_prelude(void) {
     u64 h = fnv1a_update(14695981039346656037ull, s4);
     h = fnv1a_update(h, "\n");
     h = fnv1a_update(h, s3);
-    prelude_hash = h;
+    h = fnv1a_update(h, "2.4"); // the language, see set_shader_options
 
     int cold = getenv("GPU_COLD") != 0;
     NSFileManager *fm = NSFileManager.defaultManager;
     NSURL *dir = [[fm URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject URLByAppendingPathComponent:@"Superfast"];
     NSURL *url = nil;
-    NSString *name = [NSString stringWithFormat:@"sfprelude-%llu-%@-%016llx.metallib", dev.registryID, NSProcessInfo.processInfo.operatingSystemVersionString, h];
-    prelude_name = name;
+    NSString *mine = [[NSString stringWithFormat:@"sfprelude-%@-", dev.name] stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
+    NSString *name = [[NSString stringWithFormat:@"%@%@-%016llx.metallib", mine, NSProcessInfo.processInfo.operatingSystemVersionString, h] stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
     if (dir && [fm createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:NULL])
         url = [dir URLByAppendingPathComponent:name];
 
@@ -1391,7 +1349,7 @@ static void init_prelude(void) {
 
     NSString *src = [NSString stringWithFormat:@"#include <metal_stdlib>\nusing namespace metal;\n%s\n%s", s4, s3];
     MTLCompileOptions *o = [MTLCompileOptions new];
-    set_math_safe(o);
+    set_shader_options(o);
     o.libraryType = MTLLibraryTypeDynamic;
     o.installName = url ? url.path : [NSString stringWithFormat:@"@rpath/%@", name];
     id<MTLLibrary> lib = [dev newLibraryWithSource:src options:o error:&e];
@@ -1403,8 +1361,6 @@ static void init_prelude(void) {
         atomic_store_explicit(&sstat.dynlib_mode, 3, memory_order_relaxed);
         LOG(0, "gpu: prelude dynlib failed (%.2f ms): %s; using inline prelude\n",
             dt / 1e6, e ? e.localizedDescription.UTF8String : "failed");
-        prelude_hash = 0;
-        prelude_name = nil;
         return;
     }
     atomic_store_explicit(&sstat.dynlib_mode, 1, memory_order_relaxed);
@@ -1415,6 +1371,11 @@ static void init_prelude(void) {
         if ([prelude_dyn serializeToURL:tmp error:&se]) {
             if (rename(tmp.fileSystemRepresentation, url.fileSystemRepresentation))
                 [fm removeItemAtURL:tmp error:NULL];
+            else // this GPU's from another build or macOS, and what older versions left: a number that changed at each restart, pipelines
+                for (NSString *file in [fm contentsOfDirectoryAtPath:dir.path error:NULL])
+                    if ((([file hasPrefix:mine] && ![file isEqual:name]) || [file hasPrefix:@"pipelines-"] ||
+                         ([file hasPrefix:@"sfprelude-"] && file.length > 10 && isdigit([file characterAtIndex:10]))) && [file hasSuffix:@".metallib"])
+                        unlink([dir URLByAppendingPathComponent:file].fileSystemRepresentation);
         } else {
             [fm removeItemAtURL:tmp error:NULL];
             LOG(1, "gpu: cannot save prelude dynlib: %s\n", se ? se.localizedDescription.UTF8String : "failed");
@@ -1424,82 +1385,6 @@ static void init_prelude(void) {
         fprintf(stderr, "shaderstat: dynlib compiled in %.2f ms (%s)\n", dt / 1e6, name.UTF8String);
 }
 
-static void open_archive(void) {
-    if (getenv("GPU_NO_ARCHIVE") || getenv("GPU_COLD")) return;
-    NSFileManager *fm = NSFileManager.defaultManager;
-    NSURL *dir = [[fm URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject URLByAppendingPathComponent:@"Superfast"];
-    if (!dir || ![fm createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:NULL]) return;
-    // A build change or prelude change can invalidate even an otherwise readable archive.
-    NSString *name = prelude_dyn
-        ? [NSString stringWithFormat:@"pipelines-%llu-%@-dyn%016llx.metallib", dev.registryID, NSProcessInfo.processInfo.operatingSystemVersionString, prelude_hash]
-        : [NSString stringWithFormat:@"pipelines-%llu-%@.metallib", dev.registryID, NSProcessInfo.processInfo.operatingSystemVersionString];
-    archiveURL = [dir URLByAppendingPathComponent:name];
-    int lock = open([dir URLByAppendingPathComponent:@"pipelines.lock"].fileSystemRepresentation, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-    int owner = lock >= 0 && !flock(lock, LOCK_EX | LOCK_NB); // held until the process ends
-    if (!owner && lock >= 0) close(lock);
-    NSString *mine = [NSString stringWithFormat:@"pipelines-%llu-", dev.registryID]; // another GPU's file is not ours to remove
-    NSString *preMine = [NSString stringWithFormat:@"sfprelude-%llu-", dev.registryID];
-    if (owner) // no other machine is writing: old builds' and crashed saves' files can go
-        for (NSString *file in [fm contentsOfDirectoryAtPath:dir.path error:NULL])
-            if ((([file hasPrefix:mine] || [file hasPrefix:@"pipelines-tmp-"]) && [file hasSuffix:@".metallib"] && ![file isEqual:name]) ||
-                (([file hasPrefix:preMine] || [file hasPrefix:@"sfprelude-tmp-"]) && [file hasSuffix:@".metallib"] && ![file isEqual:prelude_name]))
-                unlink([dir URLByAppendingPathComponent:file].fileSystemRepresentation);
-    MTLBinaryArchiveDescriptor *d = [MTLBinaryArchiveDescriptor new];
-    if ([fm attributesOfItemAtPath:archiveURL.path error:NULL].fileSize <= ArchiveLimit && [fm fileExistsAtPath:archiveURL.path]) {
-        d.url = archiveURL;
-        reader = [dev newBinaryArchiveWithDescriptor:d error:NULL];
-    }
-    if (!owner) return; // read only
-    if (!reader && d.url) {
-        LOG(1, "gpu: discarding unreadable binary archive\n");
-        unlink(archiveURL.fileSystemRepresentation);
-    }
-    // An archive opened from a file serializes only what was added since, so the
-    // writer starts empty and gets every pipeline this run uses, hits included.
-    writer = [dev newBinaryArchiveWithDescriptor:[MTLBinaryArchiveDescriptor new] error:NULL];
-    if (!writer) { close(lock); return; } // let another machine be the writer
-    archiveQueue = dispatch_queue_create("archive", DISPATCH_QUEUE_SERIAL);
-    saveTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, archiveQueue);
-    dispatch_source_set_event_handler(saveTimer, ^{ @autoreleasepool { save_archive(); } });
-    dispatch_resume(saveTimer);
-    atexit(close_archive);
-}
-static void ensure_archive(void) {
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ open_archive(); });
-}
-static void record_archive_write(id d, BOOL compute, int is_miss) {
-    if (!archiveQueue) return;
-    id c = [d copy];
-    [c setBinaryArchives:nil];
-    dispatch_async(archiveQueue, ^{ @autoreleasepool {
-        if ((compute ? [writer addComputePipelineFunctionsWithDescriptor:c error:NULL]
-                     : [writer addRenderPipelineFunctionsWithDescriptor:c error:NULL]) && (is_miss || missed)) {
-            if (is_miss) missed = 1;
-            arm_save();
-        }
-    } });
-}
-static id try_archive_pipeline(id<MTLDevice> device, id d, BOOL compute) {
-    ensure_archive();
-    if (!reader) return nil;
-    u64 t0 = host_ns();
-    [d setBinaryArchives:@[reader]];
-    MTLPipelineOption opt = MTLPipelineOptionFailOnBinaryArchiveMiss;
-    id p = compute ? (id)[device newComputePipelineStateWithDescriptor:d options:opt reflection:NULL error:NULL]
-                   : [device newRenderPipelineStateWithDescriptor:d options:opt reflection:NULL error:NULL];
-    [d setBinaryArchives:nil];
-    u64 dt = host_ns() - t0;
-    atomic_fetch_add_explicit(&sstat.arch_ns, dt, memory_order_relaxed);
-    stat_max(&sstat.arch_max_ns, dt);
-    if (p) {
-        atomic_fetch_add_explicit(&sstat.arch_hit, 1, memory_order_relaxed);
-        record_archive_write(d, compute, 0);
-    } else
-        atomic_fetch_add_explicit(&sstat.arch_miss, 1, memory_order_relaxed);
-    LOG(2, "gpu: binary archive %s\n", p ? "hit" : "miss");
-    return p;
-}
 static void record_pso_compile(BOOL compute, u64 dt, BOOL ok, u32 a, u32 b, const char *mode) {
     if (compute) {
         atomic_fetch_add_explicit(&sstat.cps_count, 1, memory_order_relaxed);
@@ -1519,13 +1404,10 @@ static void record_pso_compile(BOOL compute, u64 dt, BOOL ok, u32 a, u32 b, cons
 }
 static id build_pipeline_named(id<MTLDevice> device, id d, NSError **error, u32 a, u32 b) {
     BOOL compute = [d isKindOfClass:MTLComputePipelineDescriptor.class];
-    id hit = try_archive_pipeline(device, d, compute);
-    if (hit) return hit;
     u64 t0 = host_ns();
     id p = compute ? (id)[device newComputePipelineStateWithDescriptor:d options:0 reflection:NULL error:error]
                    : [device newRenderPipelineStateWithDescriptor:d error:error];
     record_pso_compile(compute, host_ns() - t0, p != nil, a, b, "sync");
-    if (p) record_archive_write(d, compute, 1);
     return p;
 }
 static id build_pipeline(id<MTLDevice> device, id d, NSError **error) {
@@ -1543,7 +1425,7 @@ static void quad(id<MTLTexture> d, id<MTLTexture> s, const int *sr, const int *d
                                              "struct Q{float4 p[[position]];float2 uv;};\n"
                                              "vertex Q qv(uint i[[vertex_id]],constant float4*c[[buffer(0)]]){float2 a=float2(i&1,i>>1);return{float4(mix(c[0].xy,c[0].zw,a),0,1),mix(c[1].xy,c[1].zw,a)};}\n"
                                              "fragment float4 qf(Q q[[stage_in]],texture2d<float>t[[texture(0)]],sampler s[[sampler(0)]]){return t.sample(s,q.uv);}\n"
-                                    options:nil
+                                    options:own_options()
                                       error:&e];
         pipes = [NSMutableDictionary dictionary];
         MTLSamplerDescriptor *x = [MTLSamplerDescriptor new];
@@ -1604,7 +1486,7 @@ static void gdi(id<MTLTexture> d, id<MTLTexture> s, id<MTLTexture> x, const u32 
                                          " uint4 S=uint4(round(v*255.0)),D=uint4(round(d*255.0)),P=uint4(round(u.color*255.0)),o=0;\n"
                                          " for(uint k=0;k<8;k++)if((u.rop>>k)&1)o|=((k&4)?P:~P)&((k&2)?S:~S)&((k&1)?D:~D);\n"
                                          " return float4(o&255u)/255.0;}\n"
-                                options:nil
+                                options:own_options()
                                   error:&e];
         if (!lib) {
             LOG(0, "gpu: gdi shaders: %s\n", e.description.UTF8String);
@@ -1859,13 +1741,19 @@ static id compile_text(id<MTLDevice> device, id<MTLDynamicLibrary> dynlib, char 
     if (cold < 0) cold = getenv("GPU_COLD") != 0;
     u64 t0 = host_ns();
     MTLCompileOptions *o = [MTLCompileOptions new];
-    set_math_safe(o);
+    set_shader_options(o);
     if (dynlib) o.libraries = @[dynlib];
     NSError *e = nil;
     NSString *t = @(m), *name = @"main0";
     if (cold) // for measuring: a new name, so that Metal's own cache does not know it
         name = [NSString stringWithFormat:@"main%llu_%u", (unsigned long long)host_ns(), atomic_fetch_add(&cold_seq, 1)], t = [t stringByReplacingOccurrencesOfString:@"main0" withString:name];
     id<MTLLibrary> lib = [device newLibraryWithSource:t options:o error:&e];
+    if (!lib) { // it may use what only a newer language has
+        MTLCompileOptions *newest = [MTLCompileOptions new];
+        set_math_safe(newest), newest.libraries = o.libraries, e = nil;
+        lib = [device newLibraryWithSource:t options:newest error:&e];
+        if (lib) LOG(1, "gpu: shader %u needs the newest language\n", num);
+    }
     id fn = [lib newFunctionWithName:name];
     u64 dt = host_ns() - t0;
     atomic_fetch_add_explicit(&sstat.lib_count, 1, memory_order_relaxed);
@@ -1959,15 +1847,11 @@ static Job *start_compute_pso_async(id<MTLDevice> device, id f, u32 sh_num, int 
             MTLComputePipelineDescriptor *d = [MTLComputePipelineDescriptor new];
             d.computeFunction = fn;
             attach_prelude(d, YES);
-            id hit = try_archive_pipeline(device, d, YES);
-            if (hit) { j->f = hit; dispatch_group_leave(j->wait); return; }
             u64 t0 = host_ns();
             [device newComputePipelineStateWithDescriptor:d options:0 completionHandler:^(id<MTLComputePipelineState> p, MTLComputePipelineReflection *refl, NSError *e) {
                 (void)refl;
                 record_pso_compile(YES, host_ns() - t0, p != nil, sh_num, 0, "preflight-async");
-                if (p)
-                    record_archive_write(d, YES, 1);
-                else if (!speculative)
+                if (!p && !speculative)
                     LOG(0, "gpu: compute shader %u: %s\n", sh_num, e.localizedDescription.UTF8String);
                 j->f = p;
                 dispatch_group_leave(j->wait);
@@ -2120,14 +2004,10 @@ static Job *start_render_pso_async(id<MTLDevice> device, MTLRenderPipelineDescri
             d.vertexFunction = vf;
             d.fragmentFunction = ff;
             attach_prelude(d, NO);
-            id hit = try_archive_pipeline(device, d, NO);
-            if (hit) { j->f = hit; dispatch_group_leave(j->wait); return; }
             u64 t0 = host_ns();
             [device newRenderPipelineStateWithDescriptor:d completionHandler:^(id<MTLRenderPipelineState> p, NSError *e) {
                 record_pso_compile(NO, host_ns() - t0, p != nil, vs_num, ps_num, "preflight-async");
-                if (p)
-                    record_archive_write(d, NO, 1);
-                else if (!speculative)
+                if (!p && !speculative)
                     LOG(0, "gpu: no pipeline from shaders %u and %u: %s\n", vs_num, ps_num, e.localizedDescription.UTF8String);
                 j->f = p;
                 dispatch_group_leave(j->wait);
@@ -4378,7 +4258,7 @@ static id render_msaa_pipe(MTLPixelFormat pf, NSUInteger samples, int type) {
         NSString *src = [NSString stringWithFormat:@"#include <metal_stdlib>\nusing namespace metal;\n"
             "vertex float4 v(uint i[[vertex_id]]){float2 p=float2(i&1,i>>1);return float4(p*2.0-1.0,0,1);}\n"
             "fragment %s4 f(float4 p[[position]],texture2d<%s,access::read> t[[texture(0)]]){return t.read(uint2(p.xy));}\n", tn, tn];
-        lib[ti] = [dev newLibraryWithSource:src options:nil error:&e];
+        lib[ti] = [dev newLibraryWithSource:src options:own_options() error:&e];
     }
     if (lib[ti]) {
         MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];

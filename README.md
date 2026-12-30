@@ -17,6 +17,7 @@ software, so it runs the ordinary PC versions of these systems and their program
 - **Setup that runs by itself** for Windows 11, 10 and 7, Ubuntu and Fedora: choose the installer disc, and Essplode does the
   rest. Vista asks only for a product key; Windows XP x64 and Haiku need you a little more.
 - **3D in Windows** Vista and later: its own display driver turns Direct3D 9, 10 and 11 into Metal, so the Mac's GPU does the work.
+  Windows 7, 10 and 11 also get OpenGL 3.3.
 - **Part of your Mac:** shared folders, copy and paste, drag and drop, a microphone, and windows that fit the size you
   give them. What works differs from system to system; the [user guide](docs/USER-GUIDE.md) says where.
 - **Suspend and snapshots:** close a machine and carry on later where you were, or go back to an earlier state
@@ -32,7 +33,7 @@ Essplode is a beta. If something goes wrong, **Help → Report a Problem…** in
 
 ## What doesn't work yet
 
-- **Games:** some run, many don't. There is no OpenGL and no Direct3D 12. [What runs](docs/COMPAT.md) lists each one tried.
+- **Games:** some run, many don't. There is no Direct3D 12 and no Vulkan. [What runs](docs/COMPAT.md) lists each one tried.
 - **No TPM and no Secure Boot.** Windows 11's setup is told to skip those checks. Windows runs without them, but anything that
   insists on a TPM or Secure Boot will not work.
 - **Test Mode:** the 3D driver is not signed by Microsoft, so Windows runs in its test mode and may say so in a corner of the desktop.

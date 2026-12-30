@@ -87,6 +87,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             renderSnapshots(to: URL(fileURLWithPath: dir)) // never opens a window, needs no screen-recording permission
             return
         }
+        if !launchedAtLogin, OldName.leave(machinesRunning: !manager.runningIDs.isEmpty) { // at login its machines come first
+#if UPDATE_TEST
+            updateTestLog("renamed")
+#endif
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(0) } // nothing is open; the updater sees a finished start
+            return
+        }
 #if canImport(Sparkle)
         updater = Updater(manager: manager)
 #endif

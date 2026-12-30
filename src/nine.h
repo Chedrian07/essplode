@@ -292,7 +292,7 @@ static id quadpipe9(id<MTLTexture> t, int mode) {
             "float2 q=uv9(p.xy,c);if(!c[1].z)return avg9(t,uint2(q));"
             "q-=0.5f;uint2 a=uint2(q),b=min(a+1,uint2(c[2].zw));float2 f=fract(q);"
             "return mix(mix(avg9(t,a),avg9(t,uint2(b.x,a.y)),f.x),mix(avg9(t,uint2(a.x,b.y)),avg9(t,b),f.x),f.y);}"
-            options:nil error:&err];
+            options:own_options() error:&err];
         if (!lib) { LOG(0,"gpu: quad9: %s\n",err.localizedDescription.UTF8String); return nil; }
     }
     NSNumber *key = @(t.pixelFormat*256 + t.sampleCount*8 + mode);

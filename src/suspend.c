@@ -124,6 +124,16 @@ static int describe(Machine *m) {
     return 1;
 }
 
+// A machine keeps the AVX it was suspended with: files from when it was off by default still resume, and its programs have
+// asked CPUID already. Nothing has been translated yet. Without FEAT_AFP there is no AVX to give, and compatible() refuses.
+static void keep_avx(const Machine *saved, Machine *current) {
+    int had = saved->config >> 10 & 3;
+    if (had == 3 || had == interp_avx || (had && no_afp))
+        return;
+    interp_avx = had;
+    current->config = (current->config & ~(3u << 10)) | (u32)had << 10;
+}
+
 static int compatible(Machine *a, Machine *b) {
     const char *why = NULL;
     if (a->version != b->version) why = "format version";
@@ -504,7 +514,7 @@ void suspend_init(const Q35 *config, int linux_guest, u8 *test_device, const cha
             fprintf(stderr, "suspend: resume refused: saved by a build with a different CPU state layout\n");
             snap_close(s), s = NULL;
         }
-        if (!s || !describe(&current) || !SNAP_GET(s, "machine", saved) || !compatible(&saved, &current) || !extra_compatible(s) || !hpet_compatible(s)) {
+        if (!s || !describe(&current) || !SNAP_GET(s, "machine", saved) || (keep_avx(&saved, &current), 0) || !compatible(&saved, &current) || !extra_compatible(s) || !hpet_compatible(s)) {
             fprintf(stderr, "suspend: cannot restore machine from %s\n", restore);
             exit(1);
         }

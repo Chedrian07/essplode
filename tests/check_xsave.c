@@ -81,6 +81,13 @@ static int xs(int g, u32 mask) { // at RBX
 static int xsetbv(u64 v) { return c->r[RAX] = (u32)v, c->r[RDX] = v >> 32, c->r[RCX] = 0, run((u8[]){0x0f, 1, 0xd1}, 3); }
 static int xgetbv(u32 i) { return c->r[RCX] = i, run((u8[]){0x0f, 1, 0xd0}, 3); }
 static void cpuid(u32 l, u32 sub) { c->r[RAX] = l, c->r[RCX] = sub, run((u8[]){0x0f, 0xa2}, 2); }
+static void cpuid32(u32 l, u32 at) { // in 32-bit code
+    c->r[RAX] = l, c->r[RCX] = 0, memcpy(code, (u8[]){0x0f, 0xa2}, 2);
+    c->rip = at, c->mode = 4, c->nexc = 0;
+    interp_step(c);
+    if (c->nexc || c->rip != at + 2) printf("FAIL XSAVE CPUID in 32-bit code\n"), bad++;
+    c->mode = 8;
+}
 static void fill(int v) {
     for (int k = 0; k < 16; k++) for (int j = 0; j < 16; j++) c->x[k].b[j] = v + k, c->yh[k].b[j] = v + 0x40 + k;
 }
@@ -111,6 +118,17 @@ static void rules(void) {
     T("everything in leaf 1", (c->r[RCX] >> 28 & 3) == 3 && c->r[RCX] >> 12 & 1);
     cpuid(7, 0);
     T("AVX2 in leaf 7", c->r[RBX] >> 5 & 1);
+    cpuid32(1, (u32)CODE);
+    T("32-bit code sees XSAVE only", (c->r[RCX] >> 26 & 7) == 1 && !(c->r[RCX] >> 29 & 1) && !(c->r[RCX] >> 12 & 1));
+    cpuid32(7, (u32)CODE);
+    T("32-bit code sees no AVX2", !(c->r[RBX] >> 5 & 1));
+    u64 efer = c->efer;
+    c->efer &= ~0x400ull, c->cr0 &= ~(1ull << 31); // no paging: CODE is at 4 MiB
+    cpuid32(1, 0x400000);
+    T("a 32-bit system sees no XSAVE", !(c->r[RCX] >> 26 & 7));
+    cpuid32(13, 0x400000);
+    T("a 32-bit system sees no leaf 13", !c->r[RAX] && !c->r[RBX]);
+    c->efer = efer, c->cr0 |= 1ull << 31;
     interp_avx = 1;
     cpuid(7, 0);
     T("AVX2 hidden", !(c->r[RBX] >> 5 & 1));
@@ -217,7 +235,7 @@ int main(void) {
     c->ram = mmap(0, 32 << 20, 3, MAP_ANON | MAP_PRIVATE, -1, 0);
     c->ramsize = 32 << 20, c->eng_ipa = 1ull << 39;
     u64 *pt = (u64 *)c->ram;
-    pt[0] = 0x1007, pt[512 + 8] = 0x2007, pt[1024] = 0x200087, pt[1024 + 128] = 0x400087; // DATA and CODE, 2 MiB each
+    pt[0] = 0x1007, pt[512 + 8] = pt[512] = 0x2007, pt[1024] = 0x200087, pt[1024 + 128] = 0x400087; // DATA and CODE, 2 MiB each
     pt[512 + 2] = 0x2007; // the same at 2 GiB, for 32-bit code
     data = c->ram + 0x200000, code = c->ram + 0x400000;
     cpu_reset(c), c->cr0 |= CR0_PG;

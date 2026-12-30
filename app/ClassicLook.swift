@@ -24,11 +24,7 @@ enum ClassicLook {
     static func change(busy: Bool) {
         guard !changing, program != nil else { return }
         if busy { NSSound.beep(); return }
-        let wait = "i=0; while kill -0 $0 2>/dev/null; do [ $i -lt 100 ] || exit; i=$((i+1)); sleep 0.1; done; exec /usr/bin/open \"$1\""
-        let opener = Process()
-        opener.executableURL = URL(fileURLWithPath: "/bin/sh")
-        opener.arguments = ["-c", wait, String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
-        guard (try? opener.run()) != nil else { return }
+        guard Reopen.afterQuitting(Bundle.main.bundlePath) else { return }
         UserDefaults.standard.set(!on, forKey: key)
         UserDefaults.standard.synchronize()
         changing = true

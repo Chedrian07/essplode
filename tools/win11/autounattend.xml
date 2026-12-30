@@ -47,6 +47,7 @@
       <OOBE><HideEULAPage>true</HideEULAPage><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC><HideLocalAccountScreen>true</HideLocalAccountScreen></OOBE>
       <UserAccounts><LocalAccounts><LocalAccount wcm:action="add"><Name>@USER@</Name><Group>Administrators</Group><Password><Value></Value><PlainText>true</PlainText></Password></LocalAccount></LocalAccounts></UserAccounts>
       <AutoLogon><Enabled>true</Enabled><Username>@USER@</Username><Password><Value></Value><PlainText>true</PlainText></Password></AutoLogon>
+      <FirstLogonCommands><SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>cmd /c if exist "%ProgramFiles%\Superfast\setup.cmd" call "%ProgramFiles%\Superfast\setup.cmd" /power</CommandLine></SynchronousCommand></FirstLogonCommands>
       <TimeZone>@TZ@</TimeZone>
     </component>
   </settings>
