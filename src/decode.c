@@ -599,7 +599,7 @@ int x86_decode_mode(Insn *i, const u8 *p0, int avail, int mode) {
             i->op = O_CWD;
             break;
         case 0x9b:
-            i->op = O_NOP;
+            i->op = O_SYS; // WAIT/FWAIT
             break;
         case 0x9c:
             i->op = O_PUSHF;
