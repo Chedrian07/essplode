@@ -715,6 +715,63 @@ static int check_x87cw(CPU *c) {
     return bad;
 }
 
+static F80 x87_exact(double x) { // normal numbers and signed zeros in the remainder tests
+    u64 bits;
+    memcpy(&bits, &x, 8);
+    int e = bits >> 52 & 0x7ff;
+    return (F80){e ? (1ull << 63) | bits << 11 : 0, (bits >> 63 << 15) | (e ? e + 16383 - 1023 : 0)};
+}
+
+static int check_x87rem(CPU *c) {
+    static const u8 code[] = {0xd9, 0xf8, 0xf4, 0xd9, 0xf5, 0xf4}; // fprem; hlt; fprem1; hlt
+    static const struct Rem { int near; double a, b, r; int q, partial; } extra[] = {
+        {0, 63.5, 8, 7.5, 7}, {0, -8, 2, -0.0, 4}, {1, -8, 2, -0.0, 4},
+        {0, 0x1p70, 3, 1, 5, 1}, // C2 on the first step, then the low three quotient bits
+    };
+    enum { pairs = 2 * 64 * 15, edges = sizeof extra / sizeof *extra };
+    int bad = 0;
+    ram_write(c, 0x416100, code, sizeof code);
+    c->cr0 &= ~12ull;
+    for (int pass = 0; pass < 2; pass++) {
+        int errors = 0;
+        for (int k = 0; k < pairs + edges; k++) {
+            struct Rem t;
+            if (k < pairs) {
+                int a = k / 2 / 15 + 1, b = k / 2 % 15 + 1, q = a / b, r = a % b;
+                if ((k & 1) && (2 * r > b || (2 * r == b && (q & 1))))
+                    q++, r -= b; // FPREM1 rounds the quotient to nearest even
+                t = (struct Rem){k & 1, a, b, r, q};
+            } else
+                t = extra[k - pairs];
+            F80 want = x87_exact(t.r);
+            u16 sw = (t.q & 4 ? 0x100 : 0) | (t.q & 2 ? 0x4000 : 0) | (t.q & 1 ? 0x200 : 0);
+            c->st[0] = x87_exact(t.a), c->st[1] = x87_exact(t.b);
+            c->fcw = 0x37f, c->fsw = 0x4300, c->ftw = 3;
+            u64 rip = CODE_VA + 0x16100 + t.near * 3, before = c->ninterp;
+            for (int step = 0; step <= t.partial; step++) {
+                c->rip = rip;
+                c->halted = c->nexc = c->irq = 0;
+                if (pass)
+                    jit_run(c);
+                else
+                    while (!interp_step(c)) ;
+                if (c->halted != 1 || c->nexc || c->rip != rip + 3 || (pass && c->ninterp != before) ||
+                    (step < t.partial ? !(c->fsw & 0x400) : c->fsw != sw || memcmp(&c->st[0], &want, sizeof want))) {
+                    if (errors++ < 8)
+                        printf("%s fprem%s %g / %g step %d: %x:%llx sw %x, want %g sw %x, interpreted %llu\n",
+                               pass ? "jit" : "interp", t.near ? "1" : "", t.a, t.b, step, c->st[0].se, c->st[0].m,
+                               c->fsw, t.r, step < t.partial ? 0x400 : sw, c->ninterp - before);
+                    break;
+                }
+            }
+        }
+        printf("FPREM/FPREM1 in the %s: %d integer cases and %d edge cases, %d mismatches\n",
+               pass ? "JIT" : "interpreter", pairs, edges, errors);
+        bad += errors;
+    }
+    return bad;
+}
+
 static void jit_reset_user(CPU *c) { // undo a user-mode test's page tables and CPU state
     us = hlt_user = 0;
     tables(c);
@@ -3481,6 +3538,7 @@ int main(int argc, char **argv) {
         bad += check_lock_pf(c);
         bad += check_stack_pf(c);
         bad += check_x87cw(c);
+        bad += check_x87rem(c);
         bad += check_x87mf(c);
         bad += check_x87pf(c);
         bad += check_avx_mix(c);
