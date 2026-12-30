@@ -434,12 +434,15 @@ void kmain(void) {
         {
             static u8 fa[1024] __attribute__((aligned(16))), fb[1024] __attribute__((aligned(16)));
             for (int i = 0; i < 1024; i++) fa[i] = i * 37 >> 3, fb[i] = 0;
-            memset(fa, 0, 32), *(u16 *)fa = 0x37f, ((u16 *)fa)[1] = 5 << 11, fa[4] = 0x5a, *(u32 *)(fa + 24) = 0x1f80;
+            // TOP starts at 5. Leave physical register 4 empty for FLD1.
+            memset(fa, 0, 32), *(u16 *)fa = 0x37f, ((u16 *)fa)[1] = 5 << 11, fa[4] = 0x4a, *(u32 *)(fa + 24) = 0x1f80;
             for (int i = 0; i < 8; i++) memset(fa + 42 + i * 16, 0, 6);
             __asm__ volatile("fxrstor (%0)\n pxor %%xmm3,%%xmm3\n fld1\n fxsave (%1)" ::"r"(fa), "r"(fb) : "xmm3", "memory");
             u64 t = 0;
             for (int i = 0; i < 416; i++) if (i < 6 || i > 31) t = t * 31 + fb[i];
-            int good = !*(u64 *)(fb + 208) && fb[160] == fa[160] && fb[415] == fa[415] && fb[4] == 0x5a + 0 + 0x00 + (fb[4] - 0x5a);
+            u16 sw = ((u16 *)fb)[1];
+            int good = !*(u64 *)(fb + 208) && fb[160] == fa[160] && fb[415] == fa[415] &&
+                       fb[4] == 0x5a && (sw >> 11 & 7) == 4 && !(sw & 0x41); // no stack fault or invalid operation
             result("FXSAVE, FXRSTOR", good && EXPECT("fxsave 8(%1)", "r"(fb)) == 13, t);
             __asm__ volatile("fninit");
         }
