@@ -2622,7 +2622,7 @@ static int jitable(const Insn *i) {
             return 0;
         switch (i->op) {
         case O_JCC: case O_JMP: case O_CALL: case O_JMPI: case O_CALLI: case O_RET: case O_LEAVE: return n == 4;
-        case O_SYS: if (i->opc != 0x131 && i->opc != 0x8c && i->opc != 0x1ae && i->opc != 0xd7) return 0;
+        case O_SYS: if (i->opc != 0x131 && i->opc != 0x8c && i->opc != 0x1ae && i->opc != 0xd7 && i->opc != 0x9b) return 0;
         }
     }
     switch (i->op) {
@@ -2655,6 +2655,7 @@ static int jitable(const Insn *i) {
     case O_SYS:
         switch (i->opc) {
         case 0xd7: return 1;
+        case 0x9b: return !(cpu->cr0 & 12);
         case 0xfa: case 0xfb: return !tcpl;
         case 0x131: return !tcpl || !(cpu->cr4 & 4);
         case 0x8c: return (i->mem || n >= 4) && (i->reg & 7) < 6;
@@ -3379,6 +3380,14 @@ static void one_sys(int k, int n) {
     Out *o;
     switch (I->opc) {
     case 0xd7: xlat(); break;
+    case 0x9b: // FWAIT: the interpreter raises #NM, or #MF for a pending exception
+        env_ls(1, 1, T1, offsetof(CPU, fsw));
+        env_ls(2, 1, T2, offsetof(CPU, cr0));
+        logic_i(0, 0, T1, T1, bitmask(0x80, 0));
+        logic_i(0, 0, T2, T2, bitmask(12, 0));
+        logic(0, 1, 0, T1, T1, T2, LSL, 0);
+        slow_if(0, 1, T1);
+        break;
     case 0xfa:
         env_ls(2, 1, 17, offsetof(CPU, sfl));
         bfi(17, ZR, 9, 1);
