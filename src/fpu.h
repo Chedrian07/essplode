@@ -473,14 +473,13 @@ F_FN F80 f_rem(CPU *c, F80 a, F80 b, int near) { // FPREM, FPREM1
         }
     if (near && (r * 2 > ym || (r * 2 == ym && q & 1)))
         r = ym - r, q++, s ^= 1;
-    c->fsw |= (q & 1 ? FC1 : 0) | (q & 2 ? FC3 : 0) | (q & 4 ? FC0 : 0);
-    if (!r)
-        return (F80){0, x.s << 15};
     int up = r >> 64 ? 1 : 0;
     u16 cw = c->fcw;
     c->fcw |= 0x300;
     F80 z = f_pack(c, s, e + (up ? 1 : 0), up ? r << 63 : r << 64);
     c->fcw = cw;
+    // f_pack uses C1 for rounding. A completed remainder reports Q0 there instead.
+    c->fsw = (c->fsw & ~FC1) | (q & 1 ? FC1 : 0) | (q & 2 ? FC3 : 0) | (q & 4 ? FC0 : 0);
     return z;
 }
 
