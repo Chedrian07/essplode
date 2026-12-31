@@ -30,9 +30,29 @@ Copy-on-write code pages, DLL reloads, process restarts, granule kills, and `EX_
 - Runtime branches (`b_rt`) are stored relative to block code and relocated on revive; `mov_link` uses a fixed 3-word `MOVZ`/`MOVK`/`MOVK` sequence so link IDs can be patched in any area.
 - Non-hot pages are write-protected unconditionally before `revive_try()` reads guest bytes, and templates are inserted only after `sh_lock()` confirms the epoch, pending mailbox, and `gmask`. Two-half rotation uses `SEQ_CST` Dekker ordering against per-CPU `rev_reading[]` flags and `pthread_mutex_trylock`, avoiding deadlock with `sh_mu`.
 
+### Other cores and new or changed code (`hv_sync_others()` in `src/hv.c`)
+
+`sys_icache_invalidate()` on the Mac's side does not drop what a core in the VM has already fetched. On an M3 Max, in a test without the emulator, three quarters of the jumps to code that the Mac had just written and flushed still ran the zeros from before it, through a pointer as well as through a direct branch that a vCPU had changed, as `vm_miss()` changes links. With an ISB before the jump, after leaving the VM once, or with the same flush by a vCPU as well, none did. A dead block is the same: a core may still have the NOP at its start instead of the BRK.
+
+An ISB is only for the core that runs it, and a core in translated code runs none. Making every core leave the VM once always helps, but for each new block that cost about 30% when PowerShell started on an M4 Max. So only changes to code that a core may be running do it: a block that died, before the write that it died of, and links that `INVLPG` or a full flush removes. `changes` and `synced` in `src/jit.c` are shared, because the core that a write waits for need not be the one that killed the block.
+
+A new block needs no other core to stop, because each way to it takes care of itself:
+
+- **A pointer** (the jump cache, or what `vm_miss()` returns): each core fills its own jump cache, and runs an ISB after that and before the jump or the ERET. ERET alone is not enough: in the same test on an M3 Max, 83% of the ERETs to new code still ran the zeros, to EL0 and to EL1, with `SCTLR_EL1.EIS` and `EOS` clear or set.
+- **A direct branch in older code:** `vm_miss()` cleans and invalidates the target in the VM (`flush_block()`) before it changes the branch. A core that takes the new branch then fetches the new code, without an ISB. Arm describes this guarantee ("prefetch speculation protection") for direct branches only.
+- **A link the Mac's side makes,** after `vm_miss()` gave up: `sync_fresh()` makes the cores leave once, if there are blocks since the last time. It never links to a block that it has just translated, since `vm_miss()` does so at the next use.
+
+New blocks are not linked to each other when they are published: `flush_block()` flushes one block, and a core could go on from there, through a branch that was ready, to one that was never flushed in the VM.
+
+An undefined instruction in the zeros used to look like a fault to `recover()`, which started the x86 instruction again with half of it done. `CALL` then pushed twice, and Windows stopped with a different code each time. `guest/smp.c` has a test for each case.
+
+### ASIDs the hardware tells apart (`asid8` in `src/space.h`)
+
+`ID_AA64MMFR0_EL1.ASIDBits` says 8 bits on an M3 Max, and the TLB then ignores the upper half of the ASID in `TTBR0_EL1`, whatever `TCR_EL1.AS` asks for. The numbers from `fresh_asid()` go up to 32768, so there each of a core's 32 slots has one hardware ASID of its own (8 cores need exactly 256) and the TLB is flushed when the slot gets a new number. The translator's contexts keep the wide numbers.
+
 ### Guest `CR3`, `MAP_NO_PF`, and single-stepping (`TF`)
 
-- **Non-global upper-half link bypass:** `publish_locked()` in `src/jit.c` previously pre-linked `!far_` intra-page links unconditionally, bypassing `x86_walk` / `local_moved()` when `MOV CR3` remapped a non-global upper-half CPL 0 page. `MOV CR3` now exits through `vm_jump` so `E_JC` validates the switch, and `publish_locked()` skips pre-linking `!far_` links when `mmu_local && !b->cpl && va >> 63`.
+- **Non-global upper-half link bypass:** `publish_locked()` in `src/jit.c` previously pre-linked `!far_` intra-page links unconditionally, bypassing `x86_walk` / `local_moved()` when `MOV CR3` remapped a non-global upper-half CPL 0 page. `MOV CR3` now exits through `vm_jump` so `E_JC` validates the switch. `publish_locked()` links nothing ahead now (see above).
 - **`MAP_NO_PF` preservation:** `note_map()` in `src/jit.c` must preserve `MAP_NO_PF` on fused stack runs so in-VM `#PF` delivery never loses the marker.
 - **Missing `RFLAGS.TF`:** A recurring Windows 10 triple fault at `KiSystemCall64Shadow + 3` (`mov gs:[0x10], rsp` with `rax = 0x4600`, `r11 = 0x106`, kernel `rcx`, private `0x130`-byte IDT without `#PF`/`#DF`) turned out to be missing `RFLAGS.TF` support rather than a `SWAPGS` bug. When `TF` is set and left unmasked by `SFMASK`, real CPUs raise `#DB` before the first instruction at `LSTAR`; without it, execution ran past `SWAPGS` and faulted. `interp_step()` in `src/interp.c` now raises `#DB` with `DR6.BS` (`1 << 14`), and `jit_run()` interprets while `TF` is set.
 

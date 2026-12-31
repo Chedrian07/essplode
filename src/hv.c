@@ -233,6 +233,9 @@ static CPU *core_init(int id, u8 *ram, u64 ramsize) {
     CK(hv_vcpu_set_sys_reg(vcpu, HV_SYS_REG_SP_EL0, ev(me)));
     CK(hv_vcpu_set_sys_reg(vcpu, HV_SYS_REG_CNTKCTL_EL1, 3));
     CK(hv_vcpu_set_reg(vcpu, HV_REG_FPCR, no_afp ? 0 : 6)); // NEP | AH: scalar results keep the upper lanes, and x86's NaN and MIN/MAX rules
+    u64 mmfr0;
+    CK(hv_vcpu_get_sys_reg(vcpu, HV_SYS_REG_ID_AA64MMFR0_EL1, &mmfr0));
+    mmu_asids = (mmfr0 >> 4 & 15) == 2 ? 65536 : 256;
     mmu_reset(c);
     CK(hv_vcpu_set_sys_reg(vcpu, HV_SYS_REG_TTBR0_EL1, c->ttbr0));
     CK(hv_vcpu_set_sys_reg(vcpu, HV_SYS_REG_TTBR1_EL1, c->ttbr1));
@@ -385,6 +388,31 @@ static u64 reg(int n) {
     CK(hv_vcpu_get_reg(vcpu, HV_REG_X0 + n, &v));
     return v;
 }
+/* Translated code was written or changed, and its cache maintenance is done. A core that is in the VM may still go on with what it has
+ * fetched before that, until something synchronizes its context, and an ISB here is for this core alone. Leaving and entering the VM
+ * does it, so every other core comes out once. None needs a lock for that, so the caller may hold any. */
+static struct { u32 in, outs; } __attribute__((aligned(128))) vm_state[MAXCPU];
+u64 st_sync; // how often
+void hv_sync_others(void) {
+    __atomic_fetch_add(&st_sync, 1, __ATOMIC_RELAXED);
+    u32 was[MAXCPU], wait = 0;
+    for (int k = 0; k < ncpu; k++)
+        if (k != me && cpus[k]) {
+            was[k] = __atomic_load_n(&vm_state[k].outs, __ATOMIC_SEQ_CST);
+            if (__atomic_load_n(&vm_state[k].in, __ATOMIC_SEQ_CST))
+                wait |= 1u << k, hv_vcpus_exit(&vcpus[k], 1);
+        }
+    for (int k = 0; k < ncpu; k++) {
+        if (!(wait >> k & 1))
+            continue;
+        for (u32 n = 1; __atomic_load_n(&vm_state[k].in, __ATOMIC_SEQ_CST) && __atomic_load_n(&vm_state[k].outs, __ATOMIC_SEQ_CST) == was[k]; n++) {
+            if (n & 1023)
+                __builtin_arm_yield();
+            else
+                sched_yield();
+        }
+    }
+}
 /* Runs from c->host_pc, or resumes after a fault (host_pc 0). On return c->exit is the reason and the guest's registers
  * are in *c; for EX_FAULT and EX_SAVE c->elr is the ARM address. */
 // Keep run set across every in-place resume. Return a trapped runtime write's
@@ -396,7 +424,11 @@ u64 hv_enter(CPU *c) {
     CK(hv_vcpu_set_reg(vcpu, HV_REG_CPSR, 0x3c5));
     for (;;) {
         prof_state[me] = 1;
+        __atomic_store_n(&vm_state[me].in, 1, __ATOMIC_SEQ_CST);
+        __builtin_arm_dsb(11); // ISH: hv_sync_others() sees it before this core fetches anything
         CK(hv_vcpu_run(vcpu));
+        __atomic_store_n(&vm_state[me].in, 0, __ATOMIC_SEQ_CST);
+        __atomic_fetch_add(&vm_state[me].outs, 1, __ATOMIC_SEQ_CST);
         prof_state[me] = 0;
         c->nexits++;
         if (vx->reason != HV_EXIT_REASON_EXCEPTION) {

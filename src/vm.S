@@ -726,6 +726,7 @@ sync:   SAVE_GPR
         ldr x27, [sp, #PFV+8]
         ldr x29, [sp, #RSPS]
         ldr x28, [sp, #RSPS+8]
+        isb // the handler's block may be new
         eret
 1:      SAVE_SIMD
         mov x17, #EX_FAULT
@@ -770,6 +771,7 @@ _vm_link:
         MISS
         msr nzcv, x20
         cbz x17, 3f
+        isb // the block may be new: nothing this core fetched before counts
         br x17
 3:      mov x17, x23
         b _vm_exit
@@ -809,6 +811,7 @@ _vm_jump:
         MISS
         msr nzcv, x20
         cbz x17, _vm_dead
+        isb // as in _vm_link
         br x17
 _vm_dead: // All jump cache hits carry the guest target in x16, even if the block has since died.
         mov x17, #EX_MISS
@@ -818,6 +821,7 @@ miss0:  and x24, x16, #~0xfff
         MISS
         cbz x17, 3f
         msr elr_el1, x17
+        isb // as in _vm_link: on an M3 Max, ERET does not do it
         eret
 3:      msr nzcv, x20
         mov x17, x23

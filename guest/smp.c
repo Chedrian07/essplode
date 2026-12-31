@@ -367,6 +367,120 @@ static void shoot(int k, int n) {
             ack[k] = i;
         }
 }
+/* ---- more address spaces than the TLB has numbers for ---- */
+#define ROOTS 40 // more than the emulator keeps, so each one is new to it when its turn comes
+static void spaces(int k, int n) {
+    u8 *mem = (u8 *)0x1c000000 + (u64)k * ROOTS * 5 * 4096;
+    u64 *pml4 = (u64 *)0x1000, *pdp = (u64 *)(pml4[0] & ~4095ull);
+    for (int i = 0; i < ROOTS; i++) { // four tables and one page of data, which it has at every address of 2 MiB
+        u64 *t = (u64 *)(mem + (u64)i * 5 * 4096);
+        for (int j = 0; j < 512; j++) t[j] = pml4[j], t[512 + j] = pdp[j], t[1024 + j] = 0, t[1536 + j] = (u64)(t + 2048) | 3;
+        t[0] = (u64)(t + 512) | 7, t[512 + 2] = (u64)(t + 1024) | 3, t[1024] = (u64)(t + 1536) | 3;
+        t[2048] = i;
+    }
+    for (u32 i = 0; i < 20000; i++) { // the address comes again after 256 switches, in another address space
+        wrcr3((u64)(mem + (u64)(i % ROOTS) * 5 * 4096));
+        u64 got = *(volatile u64 *)(0x80000000ull + (i & 255) * 4096);
+        if (got != i % ROOTS) if (!__sync_fetch_and_add(&bad, 1)) note(k, i, got, i % ROOTS);
+    }
+    wrcr3(0x1000);
+}
+/* ---- code that another core has translated a moment ago ----
+ * Every function is new to all cores. One of them runs it first, the others at once after it, when what they have fetched ahead may
+ * still be from before there was any code. LOCK XADD makes Fibonacci numbers, so an instruction that runs twice shows. */
+#define FRESH 24000
+#define XADDS(i) (18 - (i) % 5)
+static u8 *const fresh = (u8 *)0x1e000000; // 128 bytes each
+static volatile u32 lead, came[N][32];
+static void fresh_make(int k, int n) {
+    came[k][0] = 0;
+    if (k) return;
+    lead = 0;
+    for (u32 i = 0; i < FRESH; i++) {
+        u8 *p = fresh + i * 128ull;
+        for (u32 j = 0; j < XADDS(i); j++) // lock xaddq %rax, (%rdi)
+            p[0] = 0xf0, p[1] = 0x48, p[2] = 0x0f, p[3] = 0xc1, p[4] = 0x07, p += 5;
+        *p = 0xc3;
+    }
+}
+static void fresh_run(int k, int n) {
+    for (u32 i = 0; i < FRESH; i++) {
+        u64 a = 0, b = 1, m = 0, r = 1;
+        for (u32 j = 0; j < XADDS(i); j++) { u64 t = a; a += b, b = t; }
+        int first = (int)(i / 64 % n) == k;
+        if (first) { for (int j = 0; j < n; j++) while (came[j][0] < i) ; }
+        else while (lead <= i) ;
+        __asm__ volatile("call *%2" : "+a"(r), "+m"(m) : "r"(fresh + i * 128ull), "D"(&m) : "memory", "cc");
+        if (first) lead = i + 1;
+        if (m != a || r != b) if (!__sync_fetch_and_add(&bad, 1)) note(k, i, m, a);
+        came[k][0] = i + 1;
+    }
+}
+/* ---- code that another core changes, seen after IRETQ ----
+ * CPUID leaves the virtual machine and IRETQ need not, but both serialize. Each page changes once, while the others run it. */
+#define CHANGED 2048
+static u8 *const changed = (u8 *)0x1f000000;
+static volatile u32 told[CHANGED], ran[CHANGED];
+static void iret_(void) {
+    __asm__ volatile("movq %%rsp, %%rax; pushq $16; pushq %%rax; pushfq; pushq $8; leaq 1f(%%rip), %%rax; pushq %%rax; iretq; 1:" ::: "rax", "memory", "cc");
+}
+static void change(int k, int n) {
+    for (int i = 0; i < CHANGED; i++) {
+        u8 *p = changed + i * 4096ull;
+        int writer = k == i % n;
+        if (writer) put(p, i), told[i] = 1;
+        while (!told[i]) ;
+        serialize();
+        expect(k, p, i);
+        __sync_fetch_and_add(&ran[i], 1);
+        if (writer) {
+            while (ran[i] < (u32)n) ;
+            *(volatile u32 *)(p + 1) = ~i;
+            told[i] = 2;
+        }
+        while (told[i] < 2) ((u32 (*)(void))(void *)p)();
+        iret_();
+        expect(k, p, ~i);
+    }
+}
+/* ---- a jump to code that another core is translating ----
+ * All cores loop in one function, for different times. Its call goes to another one, which is new: the first core to get there has
+ * it translated and links the two, while the others still run what lies right before the new code. */
+#define JOINED 6000
+static u8 *const joined = (u8 *)0x1f800000; // 128 bytes each: the new function g, the one with the loop, and h, which g calls
+static volatile u32 meets[2][32];
+static void joined_make(int k, int n) {
+    if (k) return;
+    meets[0][0] = meets[1][0] = 0;
+    for (u32 i = 0; i < JOINED; i++) {
+        u8 *g = joined + i * 128ull, *f = g + 64, *p = g;
+        for (int j = 0; j < 5; j++) {
+            p[0] = 0xf0, p[1] = 0x48, p[2] = 0x0f, p[3] = 0xc1, p[4] = 0x07, p += 5; // lock xaddq %rax, (%rdi)
+            p[0] = 0xe8, *(u32 *)(p + 1) = (u32)(g + 112 - (p + 5)), p += 5;         // call h
+        }
+        *p = 0xc3;
+        p = g + 112, p[0] = 0xf0, p[1] = 0x48, p[2] = 0x0f, p[3] = 0xc1, p[4] = 0x07, p[5] = 0xc3; // h: the same, and ret
+        static const u8 body[] = {0x48, 0xff, 0xc9, 0x75, 0xfb,    // 1: decq %rcx; jnz 1b
+                                  0x85, 0xf6, 0x74, 0x05,          // testl %esi, %esi; jz 2f
+                                  0xe8, 0, 0, 0, 0,                // call g
+                                  0xc3};                           // 2: ret
+        for (u32 j = 0; j < sizeof body; j++) f[j] = body[j];
+        *(u32 *)(f + 10) = (u32)(g - (f + 14));
+    }
+}
+static void joined_run(int k, int n) {
+    u32 rnd = 0x9e3779b9u * (k + 1);
+    for (u32 i = 0; i < JOINED; i++)
+        for (u32 go_on = 0; go_on < 2; go_on++) { // first without the call, so that the loop is there
+            u64 m = 0, r = 1, c = 20;
+            rnd ^= rnd << 13, rnd ^= rnd >> 17, rnd ^= rnd << 5;
+            if (go_on && i % n != (u32)k) c += rnd % 40000;
+            __sync_fetch_and_add(&meets[go_on][0], 1);
+            while (meets[go_on][0] < (i + 1) * n) ;
+            __asm__ volatile("call *%3" : "+a"(r), "+m"(m), "+c"(c) : "r"(joined + i * 128ull + 64), "D"(&m), "S"(go_on) : "memory", "cc");
+            if (m != (go_on ? 55 : 0) || r != (go_on ? 34 : 1)) if (!__sync_fetch_and_add(&bad, 1)) note(k, i, m, r);
+        }
+}
 static void reset(int k, int n) { ack[k] = 0; if (!k) ver = 0; }
 void start(void) {
     __asm__ volatile("andq $-16, %rsp; call _kmain");
@@ -426,6 +540,12 @@ void kmain(void) {
     run("code everywhere, user", churn_user);
     run("", reset);
     run("page table changes", shoot);
+    run("more address spaces than ASIDs", spaces);
+    run("", fresh_make);
+    run("code another core has just translated", fresh_run);
+    run("code another core changes, after IRETQ", change);
+    run("", joined_make);
+    run("a jump to code another core translates", joined_run);
     puts_("failures "), dec(go), puts_("\n");
     quit(go != 0);
 }

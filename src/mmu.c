@@ -69,8 +69,11 @@ int mmu_translate(CPU *c, u64 va, int wr, int user, int fetch, u64 *pa) {
 }
 
 void mmu_set_cpl(CPU *c) { set_ctx(c); }
+/* 8 bits on an M3 Max, whatever TCR_EL1.AS asks for, so numbers 256 apart would share translations. */
+u32 mmu_asids = 65536;
 void mmu_reset(CPU *c) {
     c->asids = 32768 / ncpu; // each core has its own
+    c->asid8 = mmu_asids < 65536;
     if (!c->next_asid)
         c->next_asid = 1;
     int kind = 1, pcid = c->cr4 >> 17 & 1 ? c->cr3 & 0xfff : 0;

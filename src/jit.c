@@ -30,7 +30,7 @@ int jit_trace, jit_no32, jit_x87stat;
 
 static _Thread_local CPU *cpu;
 static _Thread_local s64 delta; // VM address - host address of the code
-enum { LK_LINKED, LK_ALREADY, LK_LOCAL, LK_TOOFAR, LK_DEAD, LK_NOBLOCK, LK_FLUSH, LK_COUNT };
+enum { LK_LINKED, LK_ALREADY, LK_LOCAL, LK_TOOFAR, LK_DEAD, LK_NOBLOCK, LK_FLUSH, LK_NEW, LK_COUNT };
 void hv_proc_name(CPU *c, char nm[16]);
 static _Atomic unsigned long long lk_st[LK_COUNT];
 static u32 *area_end[NAREAS], *alloc_p, *alloc_end, *area_p[NAREAS];
@@ -3830,6 +3830,29 @@ static void protect(u64 pa) {
                 __builtin_arm_yield();
 }
 static void kill_block(Block *b);
+void hv_sync_others(void);
+extern u64 st_sync;
+static u64 changes, synced; // how often blocks died or lost links, under sh_mu, and how many of these no core goes on without knowing
+/* Before anything goes by them, such as the write that the blocks died of. Another core may have made the changes and not have come
+ * here yet, so it does not matter whose they are. */
+static void sync_changes(void) {
+    u64 n = LD(changes), s = LD(synced);
+    if (s >= n)
+        return;
+    hv_sync_others();
+    while (s < n && !__atomic_compare_exchange_n(&synced, &s, n, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) ;
+}
+/* Blocks written and flushed, but not yet in the hash table, and how many of these every core knows. A core gets to a new block through
+ * its own jump cache, after an ISB, or through a link that vm_miss made, after a flush in the VM. Only a link that the host
+ * makes between two blocks has neither. */
+static u64 fresh, fresh_synced;
+static void sync_fresh(void) {
+    u64 n = LD(fresh), s = LD(fresh_synced);
+    if (s >= n)
+        return;
+    hv_sync_others();
+    while (s < n && !__atomic_compare_exchange_n(&fresh_synced, &s, n, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) ;
+}
 static void kill_granule(u64 g, u64 pa) {
     u64 page = pa >> 12;
     int known = pa != ~0ull;
@@ -3891,6 +3914,7 @@ static void messages(void) {
         for (u32 k = 0; k < n; k++)
             kill_granule(g[k], gpa[k]);
     sh_unlock();
+    sync_changes();
     if (all)
         for (u32 k = 0; k < nwp; k++)
             unprotect(wp_list[k]);
@@ -3972,6 +3996,7 @@ static void evict(u64 g, u32 set, u64 pa) {
     if (skip) {
         sh_lock();
         kill_granule(g, pa);
+        sync_changes();
         for (int k = 0; k < ncpu; k++)
             if (skip >> k & 1)
                 give_up(g, 1u << k);
@@ -3992,6 +4017,7 @@ static void evict(u64 g, u32 set, u64 pa) {
             pthread_mutex_lock(&core[k].mu);
             if ((s32)(core[k].done - t[k]) < 0 && core[k].pend) {
                 kill_granule(g, pa);
+                sync_changes();
                 give_up(g, 1u << k);
             }
             pthread_mutex_unlock(&core[k].mu);
@@ -4128,14 +4154,6 @@ static void publish_locked(Block *b, u32 idx, u32 first_link, u32 last_link, u32
         links[k].orig = *LSLOT(&links[k]);
     }
     u64 va = b->va, pa0 = b->pa0;
-    if (!(mmu_local && !b->cpl && va >> 63))
-        for (u32 k = first_link; k < last_link; k++)
-            if (!links[k].far_) { // the same page: its block may be there already
-                u64 t = links[k].target + (links[k].reloc ? va & ~4095ull : 0);
-                Block *to = lookup(t, (pa0 & ~4095ull) | (t & 4095), ~0ull);
-                if (to && !((t ^ va) >> 12))
-                    link_to(cpu, &links[k], to);
-            }
     b->pnext = pages[pa0 >> 12];
     pages[pa0 >> 12] = idx + 1;
     for (int k = 0; k < 1 + (BPA1(b) != ~0ull); k++) {
@@ -4565,7 +4583,9 @@ static int collect_succ(int n, u64 page_va, u64 *out, int max) {
     }
     return ns;
 }
-/* Links a fresh link to its target; the batch's single icache invalidation covers the patched slot. */
+/* Links a fresh block to itself; the batch's single icache invalidation covers the patched slot. Not to another block, not even one of
+ * the same batch: vm_miss flushes only the block that it links to, and a core could go on from there to one that nobody flushed in
+ * the VM. */
 static void link_fresh(Link *l, Block *b) {
     if (!can_patch(l, b) || !branch_fits(LSLOT(l), BCODE(b)))
         return;
@@ -4743,24 +4763,12 @@ static Block *translate_batch(u64 va, u64 pa0, u8 *pg, u32 ep, u64 t0, u32 *ep_o
             Link *lk = &links[l];
             if (lk->far_)
                 continue;
-            u64 t = lk->target + (lk->reloc ? page : 0);
-            Block *to = 0;
-            for (u32 j = 0; j < np && !to; j++)
-                if (!pend[j].skip && pend[j].va == t)
-                    to = pend[j].b;
-            for (u32 j = 0; j < np && !to; j++)
-                if (pend[j].skip && pend[j].va == t)
-                    to = pend[j].dup;
-            if (!to) {
-                Block *x = lookup(t, page_pa | (t & 4095), ~0ull);
-                if (x && !((t ^ b->va) >> 12))
-                    to = x;
-            }
-            if (to)
-                link_fresh(lk, to);
+            if (pend[k].va == lk->target + (lk->reloc ? page : 0))
+                link_fresh(lk, b);
         }
     }
     sys_icache_invalidate(batch0, (size_t)(p - batch0) * 4);
+    __atomic_fetch_add(&fresh, 1, __ATOMIC_SEQ_CST);
     u32 nb0 = nblocks, npub = 0;
     for (u32 k = 0; k < np; k++) {
         if (pend[k].skip)
@@ -4855,6 +4863,7 @@ static Block *translate(u64 va, u64 pa0, u64 pa1, const u8 *bytes, u32 *ep_out, 
     u32 idx = po.idx, first_link = po.first_link, last_link = po.last_link, ci = po.ci;
     int n = po.n;
     sys_icache_invalidate(BCODE(b), b->ncode * 4);
+    __atomic_fetch_add(&fresh, 1, __ATOMIC_SEQ_CST);
     sh_lock();
     if (LD(sh_epoch) != ep) {
         sh_unlock();
@@ -4955,7 +4964,7 @@ static void kernel_moved(u64 va, int all) {
                 Link *l = &links[*q - 1];
                 if (all || l->target >> 12 == va >> 12 || l->target >> 12 == (va >> 12) - 1) {
                     if (l->to)
-                        unlink1(cpu, l);
+                        unlink1(cpu, l), __atomic_fetch_add(&changes, 1, __ATOMIC_SEQ_CST);
                     *q = l->knext == ~0u && q == &klinks[h] ? 0 : l->knext;
                     l->knext = 0;
                 } else
@@ -4997,6 +5006,7 @@ static void kill_block(Block *b) {
     // Incoming links are gone. A stale entry lands on BRK #2 and the host finds this block's VA.
     __atomic_store_n(&BCODE(b)[0], 0xd4200040u, __ATOMIC_RELEASE);
     sys_icache_invalidate(BCODE(b), 4);
+    __atomic_fetch_add(&changes, 1, __ATOMIC_SEQ_CST);
 }
 /* Guest RAM at pa changes: this core's blocks made from those bytes die. Within a page. 1: the granule has no code left, and the
  * caller gives it back once it has unlocked sh_mu (see messages). */
@@ -5066,6 +5076,7 @@ static void write_page(CPU *c, u64 pa, int n, int host) {
         sh_lock();
         int none = own_write(c, pa, n);
         sh_unlock();
+        sync_changes();
         if (none)
             unprotect(g);
     }
@@ -5124,6 +5135,7 @@ static void on_flush(CPU *c, int kind) {
         sh_lock();
         kernel_moved(0, 1);
         sh_unlock();
+        sync_changes();
         u64 *j = (u64 *)jc; // this core's own jump cache, which only it fills: forget kernel targets outside the lock
         for (u32 i = 0; i <= JC_MASK; i++)
             if (j[i * 2] >> 63)
@@ -5142,6 +5154,7 @@ static void on_invlpg(CPU *c, u64 va) {
         sh_lock();
         kernel_moved(va, 0);
         sh_unlock();
+        sync_changes();
         c->rsp_shadow = c->rs_hi - 16;
     } else if (mmu_code_at(c, va))
         mmu_new_context(c);
@@ -5372,6 +5385,7 @@ void jit_run(CPU *c) {
                 if (((n[0] + n[1]) % 4000037) == 0)
                     fprintf(stderr, "jit: links: new %llu linked %llu; target %llx cr3 %llx cpl %d far %d\n", n[0], n[1], target, c->cr3, c->cpl, l->far_);
             }
+            u64 ntrans = st_found[2];
             Block *b = find(c, target);
             if (!b) {
                 lk_st[LK_NOBLOCK]++;
@@ -5390,7 +5404,9 @@ void jit_run(CPU *c) {
                 lk_st[LK_ALREADY]++;
             else if (local)
                 lk_st[LK_LOCAL]++;
-            else if (link_to(c, l, b))
+            else if (ntrans != st_found[2]) // a new block: vm_miss links it at the next use, which stops nobody
+                lk_st[LK_NEW]++;
+            else if (sync_fresh(), link_to(c, l, b)) // vm_miss gave up on this one
                 lk_st[LK_LINKED]++;
             else if (__atomic_load_n(&l->to, __ATOMIC_ACQUIRE))
                 lk_st[LK_ALREADY]++;
@@ -5524,7 +5540,7 @@ void jit_stats(void) {
     fprintf(stderr, "jit: translation churn: all wipes %llu, flushes %llu, dead re-translations %llu, same pa other va %llu\n",
             st_all_wipes, st_flush, st_dead_retrans, st_pa_match_va_diff);
     fprintf(stderr, "jit: sh_lock: %llu calls, %.1f ms waiting for the mutex; %llu code chunks reserved\n", st_lock, st_lock_ns / 1e6, __atomic_load_n(&st_chunks, __ATOMIC_RELAXED));
-    fprintf(stderr, "jit: EX_LINK exits by reason: linked %llu, already linked %llu, kernel local %llu, branch too far %llu, dead %llu, no block %llu, flushed %llu\n", lk_st[LK_LINKED], lk_st[LK_ALREADY], lk_st[LK_LOCAL], lk_st[LK_TOOFAR], lk_st[LK_DEAD], lk_st[LK_NOBLOCK], lk_st[LK_FLUSH]);
+    fprintf(stderr, "jit: EX_LINK exits by reason: linked %llu, already linked %llu, kernel local %llu, branch too far %llu, dead %llu, no block %llu, flushed %llu, to a new block %llu; all cores stopped for changed code: %llu\n", lk_st[LK_LINKED], lk_st[LK_ALREADY], lk_st[LK_LOCAL], lk_st[LK_TOOFAR], lk_st[LK_DEAD], lk_st[LK_NOBLOCK], lk_st[LK_FLUSH], lk_st[LK_NEW], st_sync);
     if (jit_x87stat) {
         u64 all = 0, in = 0;
         for (int k = 0; k < X87_REFUSED; k++)
