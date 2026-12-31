@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Draws the same scenes with Microsoft's software renderer (WARP) and with the installed driver, and compares the pictures. Prints to COM1.
 // d3d.exe [bmp]: with any argument, differing pictures are written as c:\sf\NAME-{w,h}.bmp.
 #define COBJMACROS

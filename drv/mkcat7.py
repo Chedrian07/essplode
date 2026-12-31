@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """Build the unsigned Windows 7 driver catalog (sfkm7.cat).
 
 Usage:

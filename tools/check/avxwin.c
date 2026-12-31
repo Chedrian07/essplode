@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs 256-bit AVX2 in more threads than there are cores and writes to COM1: "avxok", "avxbad N" (wrong results, N threads) or
 // "avxud" (illegal instruction: AVX is off). Each thread also fills the upper halves of its YMM registers with XRSTOR and looks
 // at them with XSAVE after the work, so Windows has to keep them apart when it switches threads. avx.sh runs it in a test copy

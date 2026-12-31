@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Guest SHA-1 and SHA-256 test and benchmark using x86 SHA-NI instructions.
 // Build: make build/sha.x86 (and build/sha_bench.x86 for timing).
 #include "guest.h"

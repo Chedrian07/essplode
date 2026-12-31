@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Windows display-only driver for Superfast's display: its own refresh interrupt and a hardware pointer. Windows still draws in software.
 #include <ntddk.h>
 #include <windef.h>

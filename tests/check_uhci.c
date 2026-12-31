@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_uhci && build/check_uhci: the UHCI controllers driven as a guest's driver would, with a game controller on them
 #include "../src/uhci.h"
 #include "../src/pc.h"

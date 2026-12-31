@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include "../src/snap.h"
 #include <errno.h>
 #include <fcntl.h>

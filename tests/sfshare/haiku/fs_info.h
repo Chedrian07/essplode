@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // For check_haiku.cpp only; see fs_interface.h here.
 #pragma once
 #include <sys/types.h>

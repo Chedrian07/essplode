@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds the Windows XP x64 display driver into drv/out/xp with Homebrew's mingw-w64: sfxp.sys, sfxp.inf and setupxp.exe
 set -e
 cd "$(dirname "$0")"; out=../out/xp; mkdir -p $out

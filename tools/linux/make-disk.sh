@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Make an Essplode Linux machine: sh tools/linux/make-disk.sh path/to/installer.iso
 # Creates <machine>/disk.img (blank and sparse), vars.fd (a writable copy of the firmware template when
 # there is one, else a blank 540672-byte store, via tools/make-vars.sh) and machine.json whose `cd` is

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The page walks outside long mode (mmu.c): two-level with 4 MiB pages, and PAE. What guests use before 64-bit code.
 #include "../src/mmu.h"
 #include <stdio.h>

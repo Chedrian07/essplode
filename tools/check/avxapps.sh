@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # avxapps.sh "SYSTEM ..." BINARY: programs that use AVX2 by themselves (browsers with video, OpenSSL, compression, the C library),
 # in two test copies of each system side by side, one with SF_AVX=0 and one with SF_AVX=2, and compares answers and times.
 # Systems: win10 win11 ubuntu fedora, from $SF/keep like all.sh. Needs ffmpeg, and clang and wasm-ld with a WebAssembly target.

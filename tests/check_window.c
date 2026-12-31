@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Tests for window.m's ScreenState / screen_prepare:
 // - virtio-gpu (s.seq > 0) -> Bochs (s.seq == 0) switch at matching resolution after a smaller Bochs boot (Finding #1)
 // - virtio-gpu -> Bochs switch at matching resolution after a larger Bochs buffer (must force redraw, no stale suppression)

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The shared-folder client for Haiku (tools/haiku/sfshare_dav.h) against the real server, src/dav.c, on 127.0.0.1.
 // A proxy between them cuts, stalls and refuses connections. Run by tests/sfshare/check.sh; needs neither FUSE nor Haiku.
 #include "../../tools/haiku/sfshare_dav.h"

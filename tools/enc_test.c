@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Prints each encoder's output beside the assembler's text, for llvm-mc to compare.
 #include "../src/arm.h"
 #include <stdio.h>

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds drv/out/$D.sys (sfdisp, or sfkm for the full driver) with the Windows driver kit in wdk/.
 cd "$(dirname "$0")"; set -e
 W=../wdk/microsoft.windows.wdk.x64/c; S=../wdk/microsoft.windows.sdk.cpp/c; V=10.0.26100.0

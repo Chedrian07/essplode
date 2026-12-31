@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """Summarize JIT wipes, sound dropouts, core stalls and -s JIT stats in a Superfast log.
 
 Usage: python3 tools/perf/jitsum.py LOG [LOG2]

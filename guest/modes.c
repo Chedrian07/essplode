@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Random 32- and 16-bit instructions, and MMX, run one at a time in compatibility mode. Prints a hash of the results for
 // each kind of instruction: this machine and QEMU must print the same. With TRACE_KIND defined, prints every case of it.
 #include "guest.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // No AppKit, layer or drawable. Exercise the same doorbell, worker and completion path as the guest.
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>

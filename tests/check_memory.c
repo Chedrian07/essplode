@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_memory && build/check_memory
 #include "../src/suspend.h"
 #include "../src/vp.h"

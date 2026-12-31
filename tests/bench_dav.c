@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make bench_dav. GET and PUT a file through net.c and dav.c from a fake guest.
 #include "../src/net.h"
 #include <assert.h>

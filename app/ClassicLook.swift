@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import AppKit
 
 /// The app as it looked when it was called Cumpute, for those who miss it: five quick clicks on the mark in the sidebar with

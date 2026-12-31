@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // USB 2 and USB 3 root ports: port 1 is the virtual HID tablet (default on with xHCI),
 // port 2 (USB 2.0) or port 3 (USB 3.0) carries one physical passthrough device.
 // Ports 5 to 8 (USB 2.0) are the Mac's game controllers, each a virtual wired Xbox 360 controller.

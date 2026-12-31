@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 # A 64 KiB ROM for QEMU that puts the processor where superfast's loader puts it: long mode, the first GiB identity-
 # mapped, at the entry point that QEMU's loader stores at 0x500.
         .code16

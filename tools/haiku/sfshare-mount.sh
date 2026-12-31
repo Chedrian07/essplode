@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Mounts the folders shared by the Mac at /Mac (or the folder given). Run at login, when the network may not be up yet.
 POINT=${1:-/Mac}
 URL=http://10.0.2.2/

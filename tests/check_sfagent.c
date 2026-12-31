@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The real COM2 parsers face each other. No desktop, devices or privileges needed.
 #define SFAGENT_TEST
 #include "../tools/linux/sfagent.c"

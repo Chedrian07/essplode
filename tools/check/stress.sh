@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # stress.sh [--starts N] [--long MINUTES] BINARY: cold-boot reliability (--starts) and a long
 # session (--long) on fresh copies, driven like check.sh and booted by run.sh (headless,
 # HDA_MUTE=1 there, fresh clone unless REUSE=1, which this never uses). Refuses while a

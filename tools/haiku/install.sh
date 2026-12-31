@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Installs everything for Haiku, straight from the Guest Tools disc: sfagent (copy and paste, window size, drag and drop) and the Mac's shared
 # folders. Builds in a temporary folder with Haiku's own compiler. Safe to run again, also to update.
 set -eu

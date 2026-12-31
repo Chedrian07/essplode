@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_clipimg && build/check_clipimg
 // PNG (and TIFF) -> BMP via NSBitmapImageRep, then BMP -> NSImage: same pixel size.
 // This is the conversion src/window.m does for a Mac image clipboard copy.

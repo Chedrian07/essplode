@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The address spaces' mirrors, and the switch between them: compiled for the host (mmu.c) and for the VM (vmfault.c).
 #pragma once
 #include "mmu.h"

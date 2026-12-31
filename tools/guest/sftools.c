@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Superfast guest tools: the clipboard half, and dropped files. A hidden message-only
 // window watches the Windows clipboard and sends its text to the Mac over COM2; a reader
 // thread takes the Mac's text off COM2 and puts it on the Windows clipboard. Framing,

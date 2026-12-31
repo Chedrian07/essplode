@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_dev && build/check_dev
 #include "../src/hda.h"
 #include "../src/pc.h"

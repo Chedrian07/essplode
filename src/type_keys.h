@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // US layout: printable ASCII to set-1 scan code and whether Shift is held. -1 if not typable.
 static const char type_lo[] = "??1234567890-=??qwertyuiop[]??asdfghjkl;'`?\\zxcvbnm,./??? ";

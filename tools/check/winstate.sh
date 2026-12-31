@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # sh winstate.sh BINARY: the window opens at the size in SF_WINSTATE (1104x720, Retina off), the guest
 # follows it, and a clean quit leaves the winstate file unchanged. Windowed on purpose (-w, never fullscreen).
 SF=${SF:-$HOME/Library/Caches/superfast-test}; case $SF in /*) ;; *) SF=$PWD/$SF;; esac

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Random x86-64 instructions and register states for the differential tests.
 #pragma once
 #include "../src/cpu.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // ARM64 instruction encoders for the JIT. `p` is the write pointer.
 #pragma once
 #include "cpu.h"

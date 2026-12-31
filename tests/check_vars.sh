@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/make-vars.sh: copies the firmware template when there is one, else makes a blank 540672-byte
 # (528 KiB) store of 0xff; never overwrites a non-empty file. Fake firmware only, in a temp folder.
 set -eu

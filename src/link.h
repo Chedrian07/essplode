@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Translated blocks and the links between them: one copy of the code for the host (jit.c) and one that runs inside the
 // VM (vmfault.c). The tables lie in the shared cache; the pointers in them are the host's, and the VM converts them to
 // SHV where it executes.

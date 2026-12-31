@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # appcast.sh DMG URL NOTES OUT [KEYFILE]: writes OUT, the signed feed that tells installed copies of Essplode about the version in DMG.
 # NOTES is a plain text file. The key is the one in the keychain (build/sparkle/bin/generate_keys), or KEYFILE's.
 set -eu

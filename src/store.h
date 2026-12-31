@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Translated blocks that all cores share. The engines lie at the same address in every core's VM, so a block is the same
 // wherever it was made but for its branches to the runtime and its links' numbers: a core that needs one takes a copy,
 // and with it the ones that its page's code goes on to. A copy is good while the guest's bytes are the ones it was made

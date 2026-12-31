@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The machine's screen for Essplode while the machine's own window is not open yet (SF_INSIDE=1): shared memory named after the
 // process, "/cumpute.PID", which is there exactly as long as the window stays inside. app/Live.swift reads it. The pixels are only
 // written while Essplode asks for them, and only when they changed.

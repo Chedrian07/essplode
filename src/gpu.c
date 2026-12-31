@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // SF3D. Only the snapshot and expanded draws leave the device thread.
 #include "gpu.h"
 #include <unistd.h>

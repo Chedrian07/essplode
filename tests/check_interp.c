@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The interpreter against Rosetta 2, one random instruction at a time.
 #include "gen.h"
 #include "edge.h"

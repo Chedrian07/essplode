@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The code that runs inside the VM beside the translated code, at EL1: entry, exit, exception vectors, and the string
 // and dispatch helpers. SP always holds the CPU structure. The whole __vmrt section (with vmfault.c's handler) is
 // copied into the engine, so everything here is position-independent.

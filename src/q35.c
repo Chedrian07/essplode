@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A small Q35-style machine around pc.c: PCI with ECAM, firmware flash, fw_cfg, AHCI with a disk and a CD drive, a
 // Bochs-compatible display, and a PS/2 keyboard and mouse. Everything runs on the CPU's thread except the q35_key,
 // q35_mouse, the CD controls and q35_screen calls.

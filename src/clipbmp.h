@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "cpu.h"
 // A guest BMP is parsed by NSImage only if this says it is well-formed enough:

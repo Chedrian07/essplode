@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // VEX decoding: BMI/BMI2 decodes as O_SSE, the 128-bit AVX forms as O_AVX, and every 256-bit, AVX2 and FMA form is still
 // O_UD. Encodings verified against clang's assembler (-target x86_64, -march=x86-64-v3). check_avx.c tests the results.
 #include "../src/cpu.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Extension for GNOME Files (Nautilus 43 and later): a folder that shows the Mac's shared files is read again when
 // something in it changes on the Mac. Linux reports only changes made in Linux, so sfagent, which the Mac tells, sends a
 // D-Bus signal with the folder's URI, and this activates the "Reload" command (F5) of the tabs that show it.

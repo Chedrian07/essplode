@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_keys && build/check_keys
 #include "../src/keys.h"
 #include "../src/type_keys.h"

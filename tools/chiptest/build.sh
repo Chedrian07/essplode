@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds "Essplode Chip Test.app": the emulator's tests for a Mac whose chip nobody has tried yet (M1 to M3 have no FEAT_AFP).
 #   sh tools/chiptest/build.sh OUTDIR        SIGN_ID=... signs it with that identity instead of ad hoc
 # It is built from the last commit, for macOS 15 and later, in a copy of its own.

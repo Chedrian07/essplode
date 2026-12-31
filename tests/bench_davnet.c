@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/bench_davnet && build/bench_davnet. A fake Windows guest (64 KiB window,
 // window scale 0, MSS 1460, delayed ACK: every 2nd segment or 200 ms) drives net.c+dav.c:
 // (a) GET 32 MiB, (b) PUT 32 MiB, (c) 500x PROPFIND+GET 4 KiB on one keep-alive connection.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The shared-folder client: HTTP, WebDAV, caching and local staging of writes. No FUSE in here, so tests can drive it
 // directly (tests/sfshare/check_sfshare.cpp). sfshare.cpp puts it behind FUSE.
 //

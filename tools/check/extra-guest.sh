@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Runs inside Linux or Haiku for extra.sh: extra-guest.sh STEP OUT DIR. Each answer is a line in OUT; DIR holds extra-haiku.cpp.
 step=$1 out=$2 dir=$3; w=/tmp/sfx; mkdir -p $w
 say() { echo "x-$step $*" >> "$out"; }

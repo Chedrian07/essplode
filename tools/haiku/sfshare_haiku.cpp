@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // sfshare for Haiku: the Mac folders shared with this machine, through Haiku's own file system interface (userlandfs runs it
 // in a normal process). See SHARE.md. The work is done in sfshare_dav.h; this file translates.
 //

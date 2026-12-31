@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // What Superfast's Windows driver and the Mac say to each other. Everything is little-endian 32-bit words.
 //
 // The Mac keeps every texture, buffer, view, shader and state as an object of its own. The user-mode driver names them by numbers of its choice

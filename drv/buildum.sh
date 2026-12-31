@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds the user-mode half (W7=1: the Windows 7 build, sfum7.dll and sfum732.dll, with SF_WIN7) with the Windows kits in wdk/: drv/out/sfum.dll, and sfum32.dll for 32-bit programs.
 cd "$(dirname "$0")"; set -e
 W=../wdk/microsoft.windows.wdk.x64/c; S=../wdk/microsoft.windows.sdk.cpp/c; L=../wdk/microsoft.windows.sdk.cpp.x64/c; V=10.0.26100.0

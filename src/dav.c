@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // WebDAV for an optional shared Mac folder and read-only drop staging.
 #include "dav.h"
 #include "drop.h"

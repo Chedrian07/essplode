@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <stddef.h>
 char *drop_image(const void *png, size_t pn, const void *bmp, size_t bn);

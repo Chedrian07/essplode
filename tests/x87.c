@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // x87: the interpreter against Rosetta 2. Built twice: for x86_64 it executes the cases and writes the results, for ARM
 // it runs them through the interpreter and compares with the other one's output on stdin.
 #ifdef __x86_64__

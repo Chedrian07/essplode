@@ -42,7 +42,8 @@ The Windows driver and tools cross-compile on macOS with Homebrew LLVM (`llvm@22
 
 ### Third-party code
 
-The project is under the GNU General Public License, version 3 ([LICENSE](../LICENSE)). Do not copy code from other
+The project is under the GNU General Public License, version 3 ([LICENSE](../LICENSE)). Each source file says so in its first lines
+(`SPDX-License-Identifier: GPL-3.0-only`), and a new one should too. Do not copy code from other
 emulators, such as QEMU, whatever their license: parts of them are under version 2 only, which does not fit version 3, and
 the project's own code should stay its own. Reading them for ideas is fine. Anything by others that does go in needs a
 license that fits version 3, its notice kept, and a row in [THIRD-PARTY.md](../THIRD-PARTY.md).

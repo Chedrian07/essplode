@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # web.sh [ROUNDS]: the numbers for the website, from build/superfast, as a table in build/web-bench.md. Each round (default 3) starts a fresh
 # copy of the Windows 11 test machine twice: apps.sh times startup and opening programs, work.sh times fixed work. The processor
 # test runs beside them on its own, natively, under Rosetta 2 and in Superfast. Every figure is the median of the rounds, with

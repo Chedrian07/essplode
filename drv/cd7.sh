@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Makes build/driver7.iso: the 3D driver for Windows 7 SP1 64-bit (drv/sfkm7.inf, build7.sh), signed with SHA-1, which Windows 7 can check. KEY=dir holds sf.key (default drv/key), only read.
 # Windows 7 SP1's kernel cannot check a certificate signed with SHA-256 and refuses one without extensions, so this makes its own
 # test certificate from the same key: SHA-1, an end entity for code signing, fixed serial and dates so every build makes the same bytes.

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Firmware (OVMF) with no disk, headless, must reach the UEFI shell or boot manager within 20 s on 1, 2 and 4 CPUs.
 cd "$(dirname "$0")/.." || exit 1
 fw=${FW:-/opt/homebrew/share/qemu/edk2-x86_64-code.fd}

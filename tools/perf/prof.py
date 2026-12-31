@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """Summarize PROFPC sample lines as module+offset hot spots."""
 
 import collections

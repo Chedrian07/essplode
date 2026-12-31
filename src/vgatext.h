@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The parts of a VGA card that a machine started from a legacy BIOS (superfast -b) draws with before any driver loads:
 // the four planes behind 0xa0000 and the text screen. Included by q35.c after VgaRegs. Nothing here runs with UEFI.
 static u8 vga_latch[4], vga_shot[2560 * 1600 * 4]; // 64 KiB of each plane without VBE, 256 in its larger 16-color modes

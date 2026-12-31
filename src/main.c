@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs Linux (-k) or a bare-metal x86-64 image.
 #include "mmu.h"
 #include "suspend.h"

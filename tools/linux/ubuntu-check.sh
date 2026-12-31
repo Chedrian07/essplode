@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Headless Ubuntu desktop check: sh tools/linux/ubuntu-check.sh BINARY ISO [DISK].
 # VARS_TEMPLATE, when set, is copied to a writable vars file; when unset, tools/make-vars.sh makes
 # one from $FIRMWARE (a template copy when there is one, else a blank store). FIRMWARE overrides

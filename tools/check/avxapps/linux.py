@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 # Runs inside Ubuntu or Fedora for avxapps.sh: python3 linux.py SHARE. Programs that choose AVX2 by themselves, each line
 # NAME HASH MS [FIELDS], in SHARE/result.txt; the floating-point answers of the C library in SHARE/math.bin.
 import array, hashlib, http.server, math, os, random, shutil, subprocess as sp, sys, threading, time

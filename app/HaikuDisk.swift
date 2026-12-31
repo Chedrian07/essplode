@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import Foundation
 
 /// Prepares a new, empty disk image for Haiku. Haiku's Installer copies the system but makes no EFI partition, and formatting

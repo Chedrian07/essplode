@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # extra.sh win10|win11|win7|ubuntu|fedora|haiku BINARY: what the main checklists leave out, on a disposable copy of the same
 # image: pictures and files on the clipboard both ways, a file dragged out of the window, the shared folder read many times
 # and an open Explorer or Files window following it (Windows and Linux), a sound Windows plays, and suspend and resume. About five minutes; prints a line per step.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """The status control command: one JSON line on stderr, on a bare guest and on a
 firmware guest with a display mode set, a CD inserted/ejected, audio and network
 on, and a suspend/resume round trip. Headless: no window is opened."""

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Every command in control_loop's dispatcher must appear in its help text and in
 # docs/CONTROL.md, and vice versa. Docs and help must also agree on the full
 # command signature (command + arguments): a docs entry is a "### `signature`"

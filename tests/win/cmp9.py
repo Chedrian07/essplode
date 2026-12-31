@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # REFERENCE OURS: the two serial logs of d3d9.exe; compares the pictures as d3d.c does
 import sys, re
 W = 256

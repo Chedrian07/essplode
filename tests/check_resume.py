@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Exercise a real JIT checkpoint across two separate Hypervisor.framework VMs."""
 import os
 from pathlib import Path

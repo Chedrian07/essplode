@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Compares Essplode --print-command with windows.sh for the same machine settings without starting a VM.
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_dav_fuzz && build/check_dav_fuzz
 // Fixed-seed mutation fuzz loop for the WebDAV request parser and handlers.
 #include "../src/dav.h"

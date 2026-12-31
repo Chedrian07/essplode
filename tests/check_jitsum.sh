@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/perf/jitsum.py against the hand-written logs in tests/fixtures/:
 # last run wins (preamble and the periodic JIT_HIST snapshot excluded),
 # per-core -s counters summed while shared counters keep the last value,

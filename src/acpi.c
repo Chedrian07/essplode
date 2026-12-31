@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The ACPI tables for the q35 machine, through fw_cfg's table loader: the DSDT is built with the
 // AML writer in aml.c, the rest is the header, FADT, MADT, MCFG and XSDT byte layouts.
 #include "acpi.h"

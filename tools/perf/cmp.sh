@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # name...: runs the benchmark in each, one after the other. Sx: Superfast with $B; Qx: QEMU
 cd "${SF:-$HOME/Library/Caches/superfast-test}" || exit 1; export I=${I:-keep/bench2.img} V=${V:-keep/bench2.fd}
 for N in "$@"; do rm -f build/$N.marks

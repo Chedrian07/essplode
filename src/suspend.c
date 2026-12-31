@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include "net.h"
 #include "suspend.h"
 #include "guest.h"

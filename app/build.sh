@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds build/Essplode.app, a small SwiftUI + AppKit front end for Superfast. --dmg also adds the
 # firmware's variables, insists on build/driver.iso and wraps the app in build/Essplode.dmg.
 set -eu

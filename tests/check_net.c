@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_net && build/check_net. A fake core and a pair of local echo servers.
 #include "../src/net.h"
 #include <arpa/inet.h>

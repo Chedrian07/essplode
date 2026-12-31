@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # sh snd.sh NAME BINARY: loop a sound in Windows, launch Solitaire, count sound trouble
 SF=${SF:-$HOME/Library/Caches/superfast-test}; case $SF in /*) ;; *) SF=$PWD/$SF;; esac
 D=$(dirname "$0"); case $D in /*) ;; *) D=$PWD/$D;; esac

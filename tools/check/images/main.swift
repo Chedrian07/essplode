@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Installs a test machine with Essplode's own code, without its window: install NAME SYSTEM ISO [DISK]
 // See ../images.sh, which builds and runs this. It ends when the machine has been shut down: 0 when that finished the install.
 import Foundation

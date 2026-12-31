@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # sh gload.sh NAME BINARY: boots the Lil Gator test copy, starts the game, prints seconds until the title screen is drawn
 SF=${SF:-$HOME/Library/Caches/superfast-test}; case $SF in /*) ;; *) SF=$PWD/$SF;; esac
 D=$(dirname "$0"); case $D in /*) ;; *) D=$PWD/$D;; esac

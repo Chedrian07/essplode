@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Stand-ins for src/drop.c, which stages Mac drag and drop: nothing is staged unless a test sets SFSHARE_TEST_DROP.
 #include "../../src/drop.h"
 #include <signal.h>

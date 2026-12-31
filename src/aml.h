@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "cpu.h" // u8, u32, u64
 // A tiny AML writer over a caller buffer. Packages are closed last-in, first-out: aml_open pushes a

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // build/superfast -g -w build/tri.x86
 #include "guest.h"
 #include "tri.h"

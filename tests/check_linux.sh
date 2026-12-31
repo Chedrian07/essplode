@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/linux/make-disk.sh: blank sparse disk, writable vars (a copy of the firmware template when
 # there is one, else a blank 540672-byte store) and an Essplode machine.json for an installer ISO;
 # refuses bad input and overwriting. Fake ISO and firmware, inside the temp folder only.

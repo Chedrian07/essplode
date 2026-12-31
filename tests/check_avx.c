@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // AVX, AVX2, FMA and F16C in the interpreter against Rosetta 2's answers.
 // The oracle is build/oracle_ymm.
 //   check_avx FILE            against the recorded answers (needs no Rosetta)

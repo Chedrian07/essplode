@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # usage: mount.sh SFSHARE DAV_SERVE WORKFOLDER. Mounts a share for real and uses it with ordinary programs.
 set -eu
 SFSHARE=$1 SERVE=$2 W=$3

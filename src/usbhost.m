@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // One explicitly selected physical device. Only the serial worker touches
 // IOUSBHost objects. Framework callbacks come from independent queues.
 #import <Foundation/Foundation.h>

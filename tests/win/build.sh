@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # NAME: builds NAME.exe for Windows from NAME.c
 cd "$(dirname "$0")"; set -e; mkdir -p out
 W=../../wdk/microsoft.windows.wdk.x64/c; S=../../wdk/microsoft.windows.sdk.cpp/c; L=../../wdk/microsoft.windows.sdk.cpp.x64/c; V=10.0.26100.0

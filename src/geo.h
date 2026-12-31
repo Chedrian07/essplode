@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Compute helpers for primitive assembly. A vertex has the registers that its shader uses (SmInfo: inputs,
 // record) and a system-value slot; the sizes of all records are arguments.
 #define MSL(...) #__VA_ARGS__

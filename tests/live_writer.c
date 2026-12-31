@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The machine's side of src/live.h for tests/check_app.sh: one-colored pictures of changing size, as fast as someone asks for them.
 // With FILE.ppm it shows that picture instead. Ends after 60 s.
 #include "../src/live.h"

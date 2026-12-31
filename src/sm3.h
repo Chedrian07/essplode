@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Direct3D 9 to Metal's language: shader models 1.0 to 3.0, and the fixed functions when a program sets no shader.
 // The caller (render.m) binds: vertex streams through stage_in attributes, constants in buffers, textures and samplers at their stage-local number (vertex textures 16..19, vertex samplers 0..3).
 #pragma once

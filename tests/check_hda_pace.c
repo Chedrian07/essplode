@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_hda_pace && build/check_hda_pace
 // Tests the monotonic-clock HDA pacer with a fake host_ns() clock:
 //   1. Nominal 5 ms pacing independent of CoreAudio callback timing (incl. 10 ms burst pulls)

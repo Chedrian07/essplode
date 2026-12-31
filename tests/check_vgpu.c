@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include <pthread.h>
 // make build/check_vgpu && build/check_vgpu
 #include "../src/vgpu.h"

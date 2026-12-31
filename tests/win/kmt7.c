@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // kmt7: what Windows 7's compositor asks the kernel before it starts: prints each D3DKMT answer to COM1 (Superfast's 3D driver tests)
 #include <windows.h>
 #include <d3dkmthk.h>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // UHCI host controllers (Universal Host Controller Interface 1.1) that have game controllers on their ports. The guest
 // describes transfers in memory: 1024 frame pointers, one per millisecond, each to a chain of queue heads (QH) and transfer
 // descriptors (TD), one TD for each packet. The frames run from uhci_poll, under pc_lock.

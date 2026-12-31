@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Superfast Linux guest tools. Only the supervisor opens devices and sets time.
 // The COM2 parser and desktop helpers run as the selected desktop user.
 #define _GNU_SOURCE

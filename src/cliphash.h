@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "guest.h"
 #include <CommonCrypto/CommonDigest.h>

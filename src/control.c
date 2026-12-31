@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A line-based control channel on stdin, for scripts (docs/CONTROL.md has every command; "help" prints them):
 // shot FILE.ppm | key CODE... | type TEXT | mouse DX DY BUTTONS | regs | status | wait SECONDS | quit.
 // CODE is a set 1 scan code in hex; 1xx has the E0 prefix.

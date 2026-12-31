@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The parts of Haiku's file system interface that tools/haiku/sfshare_haiku.cpp uses, so that check_haiku.cpp can run it
 // elsewhere. Only for the tests; Haiku has its own.
 #pragma once

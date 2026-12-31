@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // System-level tests: exceptions, paging, self-modifying code, devices, user mode. Prints one line per test; the JIT,
 // the interpreter and QEMU must print the same.
 #include "guest.h"

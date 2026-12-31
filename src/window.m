@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The guest's screen in a window, with its keyboard and mouse. A click gives the mouse to the guest; Control-Option gives
 // it back. Runs on the main thread; the machine has a thread of its own.
 #import <Cocoa/Cocoa.h>

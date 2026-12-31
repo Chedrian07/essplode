@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Deterministic edge values for the flag-setting integer instructions. Set ed_hook and call edge_all().
 #pragma once
 #include <stdint.h>

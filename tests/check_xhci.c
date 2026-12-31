@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_xhci && build/check_xhci
 #include "../src/xhci.h"
 #include <assert.h>

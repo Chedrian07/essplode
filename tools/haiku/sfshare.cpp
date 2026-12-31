@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // sfshare for Linux: the Mac folders shared with this machine, as a FUSE 2 file system. Mostly for testing the client with
 // ordinary programs; Haiku uses sfshare_haiku.cpp. See SHARE.md. The work is done in sfshare_dav.h; this file translates
 // between it and the FUSE 2 high-level interface.

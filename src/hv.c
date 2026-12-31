@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The hypervisor host: one VM with the engine and guest RAM in stage 2, one bare EL1 vCPU, and its exits.
 #include "cpu.h"
 #include "mmu.h"

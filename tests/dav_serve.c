@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Tiny local WebDAV server for manual curl tests: build/dav_serve PORT ROOT
 #include "../src/dav.h"
 #include <arpa/inet.h>

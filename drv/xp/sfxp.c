@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 /* The display driver for Windows XP x64: an XPDM miniport for our display (1234:1111). Windows' own framebuf.dll draws; this
  * lists the sizes and sets them. The first size is always the one the Mac's window asks for (R_NATIVE), and Windows asks for the
  * list again when a program enumerates it (the first answer can be the old list), which is how sftools.exe follows the window. */

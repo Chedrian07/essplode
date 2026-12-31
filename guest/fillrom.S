@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 # 64 KiB ROM for tests/check_restore.py: in real mode with 32-bit addressing (no A20 wrap here),
 # fills the low 2 GiB: every fourth page left zero, the rest with (page ^ 0x5a5a...) in every dword,
 # then FILLED on COM1 and a spin. Pages below 16 are left alone.

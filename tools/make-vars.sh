@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Make a fresh UEFI variables file at DEST (sh tools/make-vars.sh DEST): copy the edk2-i386 template
 # if one is found, else a blank 540672-byte (528 KiB) store of 0xff, the erased-flash contents edk2's
 # x86_64 code firmware formats its variable store in on first boot (the size src/q35.h's Q35_VARS_SIZE

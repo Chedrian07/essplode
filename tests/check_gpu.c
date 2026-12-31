@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include "gpu_test.h"
 #include "../src/snap.h"
 #include <stdlib.h>

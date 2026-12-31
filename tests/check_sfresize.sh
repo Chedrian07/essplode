@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Simulate one output and force both custom-mode fallbacks. Never use a real display.
 set -eu
 tmp=$(mktemp -d)

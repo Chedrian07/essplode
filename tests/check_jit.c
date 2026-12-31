@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The JIT in the VM against the interpreter: random instruction sequences with branches, under guest paging.
 #include "gen.h"
 #include "edge.h"

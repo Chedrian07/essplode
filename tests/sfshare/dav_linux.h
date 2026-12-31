@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Force-included (gcc -include) so that src/dav.c, written for macOS, builds unchanged on Linux for tests.
 #pragma once
 #ifndef _GNU_SOURCE

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Host side of the MMU: translation for the interpreter, and which parts of the mirror a guest's table switch keeps.
 //
 // The mirror behaves like a TLB with PCIDs. The upper half is one tree for all address spaces: it holds global pages,

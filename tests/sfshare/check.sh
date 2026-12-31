@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Checks the shared-folder client for Haiku (tools/haiku/sfshare*) on Linux, against the real src/dav.c on 127.0.0.1.
 # check_haiku.cpp runs the Haiku file system itself, with a stand-in for Haiku's kernel.
 #   sh tests/sfshare/check.sh        client checks, then a real mount if this machine has the FUSE 2 library

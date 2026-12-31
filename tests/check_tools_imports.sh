@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Every Windows API sftools.c declares must be exported by its DLL's list in tools/guest/build.sh.
 # sftools.c includes no kit headers (only stdint.h), so its own prototypes are the whole list.
 cd "$(dirname "$0")/.." || exit 1

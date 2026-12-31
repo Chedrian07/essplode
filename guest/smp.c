@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Several cores: start-up, memory order, locked operations, interrupts between cores, code changed by another core, and
 // page table changes. Run with superfast -p N.
 #include "guest.h"

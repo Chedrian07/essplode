@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Translates every shader container given on the command line (or every *.dxbc in a folder) and has Metal compile the result.
 #import <Metal/Metal.h>
 #include "../src/sm4.h"

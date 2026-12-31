@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds drv/out/sftools.exe (also copied to drv/out/cd/sftools.exe, where drv/cd.sh's
 # staging area is) with the Windows kits in ../../wdk/, as drv/build.sh and
 # drv/buildum.sh do. sftools.c declares what it uses itself (kernel32, user32,

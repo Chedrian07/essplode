@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """flat.py image.x86 out.bin: the memory image of a static Mach-O, from 0x100000 up; its entry point in out.bin.entry.
 flat.py -r rom.o out.rom: the .text of the ELF object, as a ROM."""
 import struct, sys

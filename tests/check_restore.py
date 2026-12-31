@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """A 2 GiB guest RAM restore: guest/fillrom.S fills the low 2 GiB (every fourth page zero, the rest
 recognisable), the machine suspends, a fresh process restores it and suspends again, and every page
 of the second snapshot is checked against the pattern. Phase timings come from SF_LOG=1 lines in

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Creates, uses, and releases dynamic constant buffers past 1<<20 in total without calling Flush():
 // first in frames of ~5000 buffers (exercising mid-frame room() flushes), then in one pass with no Present until the end.
 // Draws with a fresh constant buffer after 1<<20 and checks the readback colour. Prints to COM1.

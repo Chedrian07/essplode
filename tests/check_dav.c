@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include "../src/drop.h"
 // make build/check_dav && build/check_dav. Real HTTP requests over a socketpair.
 #include "../src/dav.h"

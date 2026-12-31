@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # drv/cd/setup.cmd: CRLF throughout, HiberbootEnabled first and unconditional, sleep button = hibernate (2) on every stock scheme, AC and DC, no pointer acceleration for this user, the sign-in screen and new users.
 set -eu
 cd "$(dirname "$0")/.."

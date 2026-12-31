@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds drv/out/sfkm7.sys, the kernel half for Windows 7 (WDDM 1.1), from the same source as sfkm.sys (SF_WIN7).
 # VISTA=1: sfkm6.sys for Windows Vista SP1 and later (WDDM 1.0; SF_VISTA as well).
 cd "$(dirname "$0")"; set -e

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # --suspend checks three emulator restores (RESUME_B=binary resumes with another build: old suspend files), --hibernate checks ACPI S4.
 # --suspend3d runs only the Solitaire restore and Run dialog check.
 # CHECK_NAME=NAME (default ck) names the test copy, so two checklists can run at once in one SF folder.

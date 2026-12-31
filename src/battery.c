@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Host battery bridge for q35 guests. Reads macOS power state via IOKit on a
 // background thread every few seconds (never on a vCPU thread) and publishes
 // read-only 32-bit registers at BATTERY_IO_BASE (0x680..0x69f) for ACPI AML.

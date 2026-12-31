@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // WebAssembly work for page.html, with 128-bit vectors that the browser's compiler turns into AVX when it may.
 #include <stdint.h>
 static float a[128 * 128], b[128 * 128], c[128 * 128];

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds sfshare inside Haiku. With --install it also mounts the Mac folders at every login (see SHARE.md).
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

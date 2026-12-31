@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include <pthread.h>
 #include <stdlib.h>
 // The interpreter: the JIT's reference in tests and its fallback for rare and privileged instructions.

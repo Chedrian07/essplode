@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include "pc.h"
 #include "vp.h"
 #include "guest.h"

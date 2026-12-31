@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // An IDE controller as in Intel's PIIX4 (8086:7111): two channels at the fixed PC addresses with IRQ 14 and 15, PIO and
 // bus-master DMA. Included by q35.c. Machines started from a legacy BIOS have it in place of AHCI, since systems as old
 // as Windows XP know nothing else. Each channel has one drive, the master: the disk on the first, the CD on the second.

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # SF_CPU_LIMIT: a busy guest loop gets at most that share of the wall time and not far less, and bad values are refused.
 # The share is checked and not the duration: macOS may move a thread that rests a lot to its slower cores, where the same
 # loop needs three times the CPU time.

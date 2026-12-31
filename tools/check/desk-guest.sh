@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Runs inside Linux or Haiku for desk.sh, which puts it on a CD and in the shared folder.
 # desk-guest.sh main|share|sound OUT [SHARE]: writes what it finds to OUT, a line each.
 what=$1 out=$2 share=${3:-}

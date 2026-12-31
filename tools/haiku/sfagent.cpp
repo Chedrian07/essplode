@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Superfast / Essplode guest agent for Haiku (64-bit).
 // Talks the COM2 guest-tools framing protocol (src/guest.h) on /dev/ports/pc_serial1.
 //

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 import sys,time,os,re
 t0=last=time.time(); buf=b''; out=open(sys.argv[1],'w')
 while True:

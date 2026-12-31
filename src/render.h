@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The Mac's half of Superfast's Windows graphics driver: runs its commands with Metal (render.m; drv/sfgpu.h says what they are).
 #pragma once
 #include "cpu.h"

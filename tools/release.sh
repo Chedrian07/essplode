@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # release.sh: builds, signs, notarizes and publishes the version in app/Info.plist, with docs/releases/VERSION.txt as its notes
 # (a space in the version is a hyphen in file names).
 # release.sh --dry-run: everything on this Mac; nothing goes to Apple or to the server.

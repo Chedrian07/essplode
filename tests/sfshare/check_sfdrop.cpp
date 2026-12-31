@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Checks tools/haiku/sfdrop.h, the file half of drag and drop with Haiku, against the real src/dav.c and src/drop.c.
 #include "../../tools/haiku/sfdrop.h"
 #include <netinet/tcp.h>

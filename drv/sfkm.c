@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Windows graphics driver for Superfast, the kernel's half (WDDM 1.2): memory, queues, fences and the screen. The drawing itself is done by
 // the Mac (src/render.m), which gets the commands that the user's half (sfum.c) writes.
 #define SF_FULL

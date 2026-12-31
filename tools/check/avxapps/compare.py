@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # compare.py OFF ON: the answers of two runs of avxapps.sh side by side. Exit status 1 when one is wrong or missing.
 # A picture or sound may differ by a rounding (programs use other formulas with AVX2): its 64 fields may be 2 of 255 apart.
 import array, os, struct, sys

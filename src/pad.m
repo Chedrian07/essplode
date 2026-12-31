@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The Mac's game controllers, read with the GameController framework and handed to the virtual ones in xhci.c. macOS keeps the
 // real ones, so this needs no permission and works over Bluetooth too.
 #import <Foundation/Foundation.h>

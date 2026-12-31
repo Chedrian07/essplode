@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The domain generator is shared with the host-side tests. Write a list of
 // locations so the domain kernel and geometry kernel need no index lookup.
 MSL(

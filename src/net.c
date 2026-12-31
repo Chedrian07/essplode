@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Intel 82574L and an IPv4/IPv6 router for one guest.
 #include "net.h"
 #include "dav.h"

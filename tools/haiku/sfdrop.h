@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Moves dragged files between Haiku and the Mac over the emulator's private WebDAV folders (src/drop.c): a drop from the
 // Mac waits in /_drop/<batch>/, and files dragged to the Mac go into /_out/<id>/. Works without any shared folder.
 // Nothing of Haiku's own API in here, so tests/sfshare/check_sfdrop.cpp can drive it.

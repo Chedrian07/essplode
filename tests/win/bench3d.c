@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A game-like Direct3D 11 load: a 1280x720 window with a flip swap chain, N small draws a frame, each with its own
 // constant buffer update (Map DISCARD), presented without waiting for vertical sync. Prints frames per second to COM1
 // for N = 1, 200, 1000, 4000. bench3d.exe [seconds per N, default 5].

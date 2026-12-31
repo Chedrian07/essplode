@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // 256-bit AVX, AVX2, FMA and F16C for the interpreter. Included by interp.c, after the 128-bit forms.
 #pragma once
 typedef union {

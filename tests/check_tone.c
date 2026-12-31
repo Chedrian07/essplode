@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_tone && build/check_tone
 // Guest tones at the stream's own rate, out at 48 kHz: THD+N of the resampled tone, and
 // sample-exact pass-through at 48 kHz. One second is collected, so a whole-kHz tone is coherent.

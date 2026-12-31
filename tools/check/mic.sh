@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # mic.sh NAME BINARY windows|linux|ubuntu|fedora: test that the emulated microphone (--mic, MIC_FILE)
 # records a 1000 Hz half-scale sine cleanly in a guest on a fresh copy of IMG and VARS.
 # Usage: IMG=... VARS=... mic.sh NAME BINARY windows|linux|ubuntu|fedora

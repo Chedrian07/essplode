@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The same C kernels natively, under Rosetta 2, in superfast and in QEMU. Prints name, milliseconds, checksum.
 #ifdef BARE
 #include "../guest/guest.h"

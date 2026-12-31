@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Lets an old copy of the app update itself from a feed on this Mac, with a throwaway key, a bundle name of its own and no window:
 # the update waits for a running machine, then installs and opens again; a changed download, a changed feed and a feed signed with
 # another key are refused. A copy that is still called Cumpute.app takes the new name after its update. SIGN_ID=identity signs both

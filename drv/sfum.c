@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Windows graphics driver for Superfast, the user's half: Direct3D 11's calls become a list of commands for the Mac (sfgpu.h). Windows loads
 // this into every program that draws, and calls it from one thread at a time for each device.
 #include <windows.h>

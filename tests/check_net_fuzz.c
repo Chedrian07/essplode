@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Fixed-seed guest-frame fuzzer for src/net.c: mutated frames go through the
 // 82574L TX descriptors into route(), under ASan/UBSan (see Makefile).
 #include "../src/net.h"

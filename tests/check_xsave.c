@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // XSAVE, XRSTOR, XSAVEOPT, XGETBV, XSETBV and their CPUID leaves in the interpreter.
 // The random part has the same cases under Rosetta 2, whose digest is ROSETTA below. To get it again:
 //   cc -O1 -w -target x86_64-apple-macos13 -mavx tests/check_xsave.c -o build/xsave.ros && build/xsave.ros

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include "../src/render.m"
 #include <stdlib.h>
 #include <unistd.h>

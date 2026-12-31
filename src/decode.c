@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Instruction decoder: turns bytes into an Insn that the interpreter and the JIT share. mode: 8 for 64-bit code, 4 and 2
 // for 32- and 16-bit code.
 #include "cpu.h"

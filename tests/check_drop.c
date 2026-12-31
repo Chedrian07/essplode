@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_drop && build/check_drop
 #include "../src/drop.h"
 #include <dirent.h>

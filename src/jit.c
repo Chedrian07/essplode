@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // x86-64 to ARM64, a block at a time, without an intermediate representation.
 //
 // ARM registers: x0-x15 and v0-v15 hold the guest's registers everywhere in translated code. NZCV holds SF ZF !CF OF at

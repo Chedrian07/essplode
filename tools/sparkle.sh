@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Fetches Sparkle (MIT licence), the framework that updates the Mac app, into build/sparkle, and checks that it is the expected file.
 # sparkle.sh [FILE]: FILE is a copy of the archive that is already on this Mac.
 set -eu

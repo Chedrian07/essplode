@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // 4-core GS/KGS, SWAPGS, CR3, MMIO, #PF, SYSCALL/SYSRET, IRETQ and timer interrupt stress test.
 // Tests that GS_BASE and KERNEL_GS_BASE never invert or go stale, and that RIP recovery stays exact.
 // Run with: build/superfast -p 4 build/gs.x86 (or HPET=1 build/superfast -p 4 build/gs.x86)

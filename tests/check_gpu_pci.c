@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Drive the real Q35 configuration ports, BARs and poll hook.
 #include "../src/gpu.h"
 #include "../src/q35.h"

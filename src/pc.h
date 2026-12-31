@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The PC around the CPU: interrupt controllers, timers, serial port, real-time clock, power management.
 // Everything runs on the cores' threads, under pc_lock except each core's local APIC; other threads only call pc_kick and
 // pc_serial_in.

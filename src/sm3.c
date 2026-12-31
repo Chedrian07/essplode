@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include "sm3.h"
 #include <setjmp.h>
 #include <stdarg.h>

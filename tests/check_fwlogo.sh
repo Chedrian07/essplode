@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 set -eu
 cd "$(dirname "$0")/.."
 source_fd=${1:-/opt/homebrew/share/qemu/edk2-x86_64-code.fd}

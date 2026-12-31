@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The user's half for Direct3D 9, part of sfum.c. Its states are kept here; what a draw needs of them goes to the Mac as an Sf9Shadow (sm3.h),
 // and as the blend, depth, raster and sampler objects that Direct3D 11 has. Textures and buffers that a program can lock have a copy here.
 #include <d3d9caps.h>

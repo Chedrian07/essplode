@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_aml && build/check_aml
 #include "../src/aml.h"
 #include "../src/acpi.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Checks what the vCPU offers: exit latency (hvc and brk), FPCR.NEP/AH, FlagM2, TSO, IPA granule.
 #include <Hypervisor/Hypervisor.h>
 #include <mach/mach_time.h>

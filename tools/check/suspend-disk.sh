@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # suspend-disk.sh BINARY: a disposable Ubuntu writes to a second disk (DISK2), is suspended and resumed three times in the
 # middle of it, and every file and the filesystem are checked. About two minutes. The image's user needs sudo without a password.
 # CHECK_NAME=NAME (default suspend-disk) names the copy, so two can run at once.

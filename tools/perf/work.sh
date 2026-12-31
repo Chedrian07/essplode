@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # work.sh NAME BINARY: times the same work six times in a copy of IMG (default keep/w11s.img, made by
 # tools/check/images.sh), which signs in by itself and has the guest tools, and prints the median of each step.
 # Better than apps.sh for comparing two builds, because Windows does less of its own beside it. Still, run the builds in

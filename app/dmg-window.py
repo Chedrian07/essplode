@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """dmg-window.py VOLUME: how the Finder shows the disk image: icon view, background picture, the app beside Applications.
 
 Writes VOLUME/.DS_Store; the picture must already be VOLUME/.background/background.tiff. The Finder is not asked, so a build

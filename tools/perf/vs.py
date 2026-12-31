@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """vs.py [ROUNDS] [MINUTES]: the same Windows, timed in Superfast and in QEMU's translator, the engine UTM uses for x86-64 guests.
 
 Both start the same raw disk (IMG, VARS) in fresh copies with the same firmware, cores (P, default 6), memory (8 GB), SATA disk and

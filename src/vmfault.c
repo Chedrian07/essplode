@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The data-abort handler that runs inside the VM: fills the mirror from the guest's page tables without leaving the
 // VM. Freestanding; lives in the __vmrt section with vm.S.
 #include "cpu.h"

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # all.sh [--gfx | --more] [--only "win10 haiku ..."] BINARY: the checklist of every system, two at a time, and a table at the end.
 # Systems: win10 win11 win7 vista ubuntu fedora haiku, each from $SF/keep (w10d6, w11s, w7base, vista, ubuntu, fedora, haiku; .img and .fd).
 # --gfx also runs the 3D steps on Windows. --more runs extra.sh instead: what those checklists leave out. Copies are removed afterwards; logs stay in $SF/build/all/SYSTEM.log.

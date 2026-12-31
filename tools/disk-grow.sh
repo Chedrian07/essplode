@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Grow a raw disk image (the main disk, DISK2 or DISK3) while its machine is off:
 #   sh tools/disk-grow.sh IMG SIZE        e.g. sh tools/disk-grow.sh win/disk.img 128G
 # SIZE is a byte count or a number with a K, M, G or T suffix (KB/MB/GB/TB and KiB/MiB/GiB/TiB too).

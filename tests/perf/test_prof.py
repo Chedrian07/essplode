@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """Check tools/perf/prof.py against a made-up PROFPC log."""
 
 import subprocess

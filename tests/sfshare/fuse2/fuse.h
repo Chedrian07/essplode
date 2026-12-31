@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The small part of the FUSE 2.9 interface that tools/haiku/sfshare.cpp uses, declared for machines that have the FUSE 2
 // library but not its headers. It follows the library's binary layout on 64-bit Linux, so a program built with it can be
 // linked to libfuse.so.2 and mounted. Fields sfshare leaves empty are untyped. For tests only: not for Haiku.

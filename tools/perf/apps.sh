@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # apps.sh NAME BINARY: times startup and the start of common programs (cold, then warm) in a copy of IMG (default keep/w11s.img,
 # made by tools/check/images.sh), which signs in by itself and has the guest tools. Run it alone: other load on the Mac shows.
 # "desktop" is the time from power on until the guest tools connect. SETTLE (default 60 s) is the wait after that.

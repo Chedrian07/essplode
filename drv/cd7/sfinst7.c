@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // sfinst7.exe INF: puts the driver in INF onto Superfast's display device even though Windows 7 ranks its own signed
 // "Standard VGA" driver higher than a driver package without a Microsoft-trusted catalog (UpdateDriverForPlugAndPlayDevices, forced).
 // Prints the result and whether a restart is needed to COM1.

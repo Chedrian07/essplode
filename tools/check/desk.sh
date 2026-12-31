@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # desk.sh ubuntu|fedora|haiku BINARY: the checklist for Linux (GNOME) and Haiku desktops, on a disposable copy of
 # $SF/keep/NAME.img and .fd (or IMG and VARS). The image must sign in by itself and have the current guest tools.
 # CHECK_NAME=NAME (default dk-SYSTEM) names the copy. Prints a line per step, then ALL PASS or SOMETHING FAILED.

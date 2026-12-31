@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # snapinfo must list every record, per-prefix totals and the machine fields.
 cd "$(dirname "$0")/.." || exit 1
 out=$(build/snapinfo build/check_snap.snap) || exit 1

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Draws Direct3D 9 scenes and writes the pictures to COM1. cmp9.py compares those of a Windows with the driver with those of one without it, where Microsoft's software renderer draws.
 #define COBJMACROS
 #define CINTERFACE

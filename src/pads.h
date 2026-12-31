@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Which game controller of the Mac is which of the guest's four. macOS lists a controller once for its cable and once for
 // Bluetooth, and only one of the two sends anything. So the first one is plugged in at once, the others when they are used,
 // and one that has been silent gives its place to another of its kind. If the silent one then speaks up, they were two after all.

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Builds SeaBIOS and its VGA BIOS with Homebrew's mingw-w64 and LLVM (llvm, lld): sh tools/seabios/build.sh SEABIOS-SOURCE OUT-DIR
 # The source is copied, not changed. The results are LGPL programs of their own: ship them as separate files with SeaBIOS's
 # licence files and source, which this puts next to them (seabios-source.tar.gz also has these build scripts).

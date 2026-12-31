@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/fuzz_guest && build/fuzz_guest [seconds]
 #include "../src/guest.h"
 #include <stdio.h>

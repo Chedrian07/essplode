@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "aml.h"
 // The firmware tables (DSDT, FADT, MADT, MCFG, XSDT in one blob, plus the RSDP and the

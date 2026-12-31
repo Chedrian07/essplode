@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Runs every Mac-side benchmark three times, appends medians to perf/history.csv and prints a table.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include "../src/render.m"
 
 void (*mmu_on_write)(CPU *, u64, int);

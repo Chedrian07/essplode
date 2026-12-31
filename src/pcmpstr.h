@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Shared by the interpreter and the freestanding VM runtime. Keep the latter self-contained.
 #pragma once
 #include "cpu.h"

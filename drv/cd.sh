@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Makes build/driver.iso: the 3D driver with setup.cmd and remove.cmd for a Windows of one's own. Takes the files that drv/build.sh and
 # drv/buildum.sh left in drv/out, with the catalog sfkm.cat that a Windows made of them (makecat; see docs/DEVELOPMENT.md). Nothing secret goes onto it.
 # KEY=dir holds sf.key and sf.pem (default drv/key), only read. With cd7.sh's files in out/cd7, the disc also has win7/ for Windows 7 SP1, and vista/ with out/cd6.

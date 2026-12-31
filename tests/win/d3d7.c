@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Windows 7 check of the graphics driver: draws a triangle with Direct3D 11 (feature level 10.x or 11) in a window, reads a
 // pixel back and prints to COM1. Shaders are compiled with D3D10CompileShader from d3d10.dll, which every Windows 7 has.
 // d3d7.exe [seconds]: keeps drawing for that long (default 20) so a screenshot can be taken.

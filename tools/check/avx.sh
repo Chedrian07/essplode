@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # avx.sh BINARY: runs avxwin.c in test copies of Windows 11: AVX off, on but hidden (SF_AVX=1), and on (2). About 10 minutes.
 # ONLY=2 runs the last alone.
 # Needs x86_64-w64-mingw32-gcc. IMG and VARS name another image.

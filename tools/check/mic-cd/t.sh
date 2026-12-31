@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Runs inside a Linux guest for tools/check/mic.sh: records 4 s at 48 kHz 16-bit
 # stereo with arecord and writes @@ marks to OUT (default /mnt/Mac/out.txt).
 out=${1:-/mnt/Mac/out.txt}

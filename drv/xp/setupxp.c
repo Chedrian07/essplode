@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 /* Installs sfxp.inf, which lies next to this program, for our display; XP asks about the missing signature itself. Then the guest
  * tools one folder up take the place of older ones: while those run, new ones would only leave again. */
 #include <windows.h>

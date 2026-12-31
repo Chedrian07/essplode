@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # sh drop.sh BINARY: drop a text file and a folder on the test Windows; check the Desktop copies (MD5 for the 3 MB file)
 SF=${SF:-$HOME/Library/Caches/superfast-test}; case $SF in /*) ;; *) SF=$PWD/$SF;; esac
 D=$(dirname "$0"); case $D in /*) ;; *) D=$PWD/$D;; esac

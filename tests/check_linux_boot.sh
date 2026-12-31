@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Headless direct-kernel Linux smoke test over COM1. P cores (default 1), M MiB (default 768).
 cd "$(dirname "$0")/.." || exit 1
 kern=linux/vmlinuz-virt

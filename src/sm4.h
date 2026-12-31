@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Direct3D 10 and 11 shader bytecode (shader models 4.0 to 5.0) to Metal's language.
 #pragma once
 #include <stddef.h>

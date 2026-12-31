@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #include <sys/stat.h>
 // make build/check_guest && build/check_guest
 #include "../src/guest.h"

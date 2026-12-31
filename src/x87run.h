@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs of x87 instructions as ARM64 doubles; included by jit.c. Measurements: docs/DEVELOPMENT.md, "32-bit programs and 3D".
 //
 // CPU.st keeps the 80-bit registers. With the 53-bit control word 0x27f the values of a run (loads of m32, m64 and integers,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Included by the check_jit build of jit.c only. Use a fresh, single-core cache.
 int jit_bench_evict(void) {
     int scatter = getenv("BENCH_SCATTER") != NULL, kernel = getenv("BENCH_KERNEL") != NULL;

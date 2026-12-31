@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Run inside the Linux guest. Never fetch packages or change group memberships.
 set -eu
 cd "$(dirname "$0")"

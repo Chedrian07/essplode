@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "cpu.h"
 enum { XHCI_REGS = 0x4000, XHCI_PORTS = 8, XHCI_PADS = 4, XHCI_SLOTS = 16 };

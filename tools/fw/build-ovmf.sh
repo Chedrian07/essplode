@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Build Essplode's own x86_64 OVMF (UEFI firmware) from an edk2 release, with tools/fw/ovmf.patch applied.
 #
 #   sh tools/fw/build-ovmf.sh [WORKDIR]      # writes build/ovmf-x86_64-code.fd, and build/ovmf-classic.fd with the app's earlier logo

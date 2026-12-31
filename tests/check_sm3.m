@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #import <Metal/Metal.h>
 #include "../src/sm3.h"
 #include <math.h>

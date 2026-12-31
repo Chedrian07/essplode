@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Each probe starts PowerShell in the guest (several seconds), so the limits are loose; the seconds printed are the real measure.
 # Clipboard through the guest tools on a disposable Windows test copy: Mac to Windows
 # (text, PNG images, file, and apps that fill the pasteboard slowly) and Windows back to a private pasteboard.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // In-VM x87 arithmetic: shares the integer implementation in fpu.h so results match the interpreter bit-for-bit.
 // Freestanding, general registers only; lives in __TEXT,__vmrt alongside vm.S and vmfault.c.
 #include "cpu.h"

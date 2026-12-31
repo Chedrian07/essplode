@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """Replace the boot artwork in an unsigned OVMF code image, or verify it."""
 import argparse
 import lzma

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # sh trim.sh BINARY: TRIM checks on the test copy (headless): DisableDeleteNotify=0, disk MediaType SSD, and trim_mb up at least 400 after deleting a 512 MB file (du -k of the image printed for information).
 SF=${SF:-$HOME/Library/Caches/superfast-test}; case $SF in /*) ;; *) SF=$PWD/$SF;; esac
 D=$(dirname "$0"); case $D in /*) ;; *) D=$PWD/$D;; esac

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // x87 for the interpreter (included by interp.c): 80-bit arithmetic in integers, all rounding and precision modes.
 // The transcendental instructions go through the host's double functions: about 53 good bits, not 64.
 enum { FIE = 1, FDE = 2, FZE = 4, FOE = 8, FUE = 16, FPE = 32, FSF = 64, FES = 128, FC0 = 256, FC1 = 512, FC2 = 1024, FC3 = 0x4000 };

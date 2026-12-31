@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs the emulator's own tests on a Mac whose chip nobody has tried yet, and shows a report to send back. See build.sh.
 import AppKit
 import SwiftUI

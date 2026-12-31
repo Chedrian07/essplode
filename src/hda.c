@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Intel High Definition Audio 1.0a. One audio function group, a DAC and a rear line out.
 #include "hda.h"
 #include "pc.h"

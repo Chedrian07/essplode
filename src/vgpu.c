@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // 2D-only virtio-gpu PCI device, written fresh from the OASIS VIRTIO 1.2 specification
 // (sections "Virtio Over PCI Bus" and "GPU Device").
 //

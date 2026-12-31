@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Small content-addressed cache of translated blocks, included by jit.c.
 // When blocks are killed (SMC, granule kills, EX_STALE) or identical code is mapped into a new physical page
 // (copy-on-write, DLL reload, process restart), a matching template can be revived after verifying the exact

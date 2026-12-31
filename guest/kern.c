@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A tiny preemptive kernel: 8259s, PIT, local and I/O APIC, HLT, kernel threads and user processes with their own page
 // tables, system calls. Ends with a report that superfast (both engines) and QEMU must agree on.
 #include "guest.h"

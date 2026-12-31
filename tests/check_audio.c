@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // make build/check_audio && build/check_audio
 // Drives the HDA output path from guest memory through audio.c's output callback.
 #include "../src/hda.h"

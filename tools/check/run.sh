@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # NAME BINARY: the desktop copy in Superfast with the bench CD; marks in build/NAME.marks
 # Paths: SF (test folder), IMG, VARS, CD, FIRMWARE (directory), FIRMWARE_FD (code file override). $B is unquoted so BINARY may carry flags.
 # SF_BACKGROUND=1: the window does not take the keyboard, or what is typed on the Mac meanwhile ends up in the guest.

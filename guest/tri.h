@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Reference packets, shared with native replay. The counter is allowed to wrap.
 #pragma once
 static u32 bits(float x) { u32 v; __builtin_memcpy(&v, &x, 4); return v; }

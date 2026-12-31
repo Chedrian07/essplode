@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # sh usb.sh BINARY: with XHCI=1, in cmd run powershell 'Get-PnpDevice ...' >COM1 and
 # Windows lists a Started eXtensible Host Controller and USB Root Hub (pnputil); 'usb list' answers on the host; without XHCI no xHCI controller is listed
 SF=${SF:-$HOME/Library/Caches/superfast-test}; case $SF in /*) ;; *) SF=$PWD/$SF;; esac

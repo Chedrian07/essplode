@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs test cases under Rosetta 2 (built for x86_64): the reference for the interpreter. Protocol on stdin/stdout:
 // u32 count; then count x { State, u32 len, code[16] }, data[64 KiB]; answers count x { State, u64 data hash }.
 #include "gen.h"

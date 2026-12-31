@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Exercise the real worker and completion queue without opening any services.
 #import "../src/usbhost.m"
 #include <assert.h>

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # What older Windows versions rely on in the Q35 machine, the firmware and the drivers.
 set -eu
 cd "$(dirname "$0")/.."

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The Haiku file system (tools/haiku/sfshare_haiku.cpp) without Haiku: a small stand-in for its kernel keeps the numbered
 // files, as the real one does, and checks that every reference is given back. The server is the real src/dav.c.
 #include "../../tools/haiku/sfshare_haiku.cpp"

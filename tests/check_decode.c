@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Decoder fuzz: random 15-byte streams in 16/32/64-bit mode must not read past the buffer or crash.
 #include "../src/cpu.h"
 #include <stdio.h>

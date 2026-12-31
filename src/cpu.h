@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // CPU state and the interfaces between the decoder, interpreter, MMU, JIT and hypervisor host.
 #pragma once
 #include <stddef.h>

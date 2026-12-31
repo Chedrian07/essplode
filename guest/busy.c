@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A busy guest loop for the CPU limit test.
 #include "guest.h"
 static volatile u64 sink;

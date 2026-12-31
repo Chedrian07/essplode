@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Bare-metal x86-64 guests: ports, printing, time. The loader enters start() in long mode, CPL 0, with the first GiB
 // identity-mapped by 2 MiB pages, a stack, and nothing else.
 #pragma once

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <stddef.h>
 /* Suspend files: the whole machine (RAM, CPUs, every device) frozen to a file and brought back

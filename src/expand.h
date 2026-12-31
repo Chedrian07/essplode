@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Scratch for a batch of complete primitives, then a window of the tessellated
 // vertex list, then a window of GS invocations. All three retain input order.
 enum { VBytes = 33*16, MaxDomain = 64*64*6, Scratch = 64<<20 };

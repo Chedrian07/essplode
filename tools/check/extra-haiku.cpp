@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The part of extra-guest.sh that needs Haiku's API: show | setimg | setfiles PATH... | dragwin PATH
 #include <Application.h>
 #include <Bitmap.h>

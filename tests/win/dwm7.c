@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // dwm7: asks the Desktop Window Manager API whether composition is on, then to turn it on; prints the answers to COM1
 #include <windows.h>
 #include <dwmapi.h>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Translates AVX, AVX2 and FMA. Included by jit.c, after the SSE translation, which it uses for each 128-bit half.
 #pragma once
 /* The low halves are ARM's v0-v15, as in SSE code. The high halves are only in memory (CPU.yh), and loaded to work on.

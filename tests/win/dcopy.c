@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A depth buffer copied into a colour texture, as Unity does for _CameraDepthTexture. Prints to COM1.
 #define COBJMACROS
 #define CINTERFACE

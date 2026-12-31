@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Runs the benchmark natively, under Rosetta 2, in superfast and in QEMU; best of n; prints a table in ms."""
 import subprocess, sys
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 3

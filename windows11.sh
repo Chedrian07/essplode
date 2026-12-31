@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Without the Essplode app: Windows 11 beside the Windows 10 in win/: sh windows11.sh [-a] [-n] [ISO]. The first run installs it from the ISO (default: the
 # newest Windows 11 ISO in ~/Downloads) into win11/, unattended: no TPM/Secure Boot/CPU checks, no Microsoft account, a local
 # account named after the Mac user with no password (add one in Windows if wanted), and the 3D driver (build/driver.iso's files).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Copying, filling and reading memory in blocks of 4 KiB, 32 KiB, 256 KiB and 4 MiB: MB/s, under superfast (-t: without x86 memory order).
 #include "../guest/guest.h"
 static u8 mem[24 << 20] __attribute__((aligned(4096)));

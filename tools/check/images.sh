@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # images.sh NAME SYSTEM ISO [DISK]: installs a test machine from an installer disc, with Essplode's own code and no window, e.g.
 #   images.sh win11 "Windows 11" ~/Downloads/Win11.iso        images.sh ubuntu Ubuntu ~/Downloads/ubuntu.iso 40g
 # EDITION=Core installs Windows 10 or 11 Home from a disc that also has Pro.

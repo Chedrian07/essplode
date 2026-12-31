@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Runs every bare-metal guest three times headless and prints median wall times.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

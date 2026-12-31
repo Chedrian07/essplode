@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // x86-64 page walk and the mirror of its result in ARM stage-1 tables. Included by the host (mmu.c) and by the fault
 // handler that runs inside the VM (vmfault.c); RAM(pa) and TAB(off) give each side its own pointers.
 #pragma once
