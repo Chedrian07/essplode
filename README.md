@@ -38,7 +38,8 @@ Essplode is a beta. If something goes wrong, **Help → Report a Problem…** in
   insists on a TPM or Secure Boot will not work.
 - **Test Mode:** the 3D driver is not signed by Microsoft, so Windows runs in its test mode and may say so in a corner of the desktop.
 - **64-bit systems only,** and no bridged networking (internet access and port forwarding work).
-- **Tested mostly on one Mac,** an M4 Max. The emulator's own tests also pass on an M1 and an M2. M3 and M5 have not been tried.
+- **Tested mostly on one Mac,** an M4 Max. The emulator's own tests also pass on an M1 and an M2. On an M3 Max, a
+  contributor has installed and used Windows 10. The M5 has hardly been tried.
 
 ## Essplode or Parallels?
 

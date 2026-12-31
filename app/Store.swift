@@ -1008,6 +1008,11 @@ final class MachineStore {
         let names = (detectISO(url).label + " " + url.lastPathComponent).lowercased()
         return ["a64fre", "arm64", "aarch64"].contains { names.contains($0) }
     }
+    /// Why a Windows Vista disc cannot start here, or nil when it can.
+    static func vistaProblem(_ url: URL) -> String? {
+        if WindowsDisc.startsOnUEFI(url) { return nil }
+        return "“\(url.lastPathComponent)” can't start: it has no UEFI startup entry. Vista without a service pack never had one, and some copied discs lost theirs. Choose another 64-bit Vista disc with Service Pack 1 or 2."
+    }
     /// Why a file cannot be a hard disk, or nil when it can. The machine writes to it, so a file of another kind would be ruined.
     static func diskProblem(_ url: URL) -> String? {
         let name = url.lastPathComponent
@@ -1341,6 +1346,7 @@ final class MachineStore {
         if detected.family == "windowsvista" && !vista {
             throw EssplodeError.message("That looks like a Windows Vista disc (\"\(detected.label)\"). Choose another ISO or switch the system to Windows Vista.")
         }
+        if vista, let problem = Self.vistaProblem(isoURL) { throw EssplodeError.message(problem) }
         if let edition, WindowsEdition.setupKeys[edition] == nil {
             throw EssplodeError.message("Essplode installs Windows Home or Windows Pro, not \(edition).")
         }

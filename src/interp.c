@@ -2236,6 +2236,34 @@ static void avx128(CPU *c, const Insn *i, u64 *next) {
 
 #include "avx.h"
 
+static u64 sse_fpcr(CPU *c) {
+    // The host FPCR mirrors MXCSR (hv_set_mxcsr): bit 0 = DAZ, bits 23:22 the
+    // rounding mode, bit 24 = FTZ, bits 1-2 = the x86 NaN handling of AH|NEP.
+    static const u8 rm[4] = {0, 2, 1, 3};
+    u32 m = c->mxcsr;
+    u64 v = 6 | (u64)rm[m >> 13 & 3] << 22 | (u64)(m >> 15 & 1) << 24 | (m >> 6 & 1);
+    soft_fz = 0;
+    if (no_afp)
+        v &= 3 << 22, soft_fz = (m >> 6 & 1) | (m >> 14 & 2);
+    return v;
+}
+/* The arithmetic of CVTPI2PS, CVTPI2PD (o 0x2a), CVT(T)PS2PI and CVT(T)PD2PI in MXCSR's modes. The volatile variables keep it between the two writes of FPCR. */
+static void mmx_convert(CPU *c, int o, int dbl, const Xmm *from, Xmm *to) {
+    u64 nf = sse_fpcr(c), of;
+    volatile Xmm in = *from, out = *to;
+    __asm__ volatile("mrs %0, fpcr" : "=r"(of));
+    __asm__ volatile("msr fpcr, %0" :: "r"(nf));
+    for (int k = 0; k < 2; k++)
+        if (o == 0x2a) {
+            if (dbl)
+                out.lf[k] = (s32)in.d[k];
+            else
+                out.f[k] = (s32)in.d[k];
+        } else
+            out.d[k] = (u32)cvt32(dbl ? ind_(in.lf[k]) : inf_(in.f[k]), o == 0x2c);
+    __asm__ volatile("msr fpcr, %0" :: "r"(of));
+    *to = out;
+}
 /* MMX, with the SSE2 forms working on the low halves. 0: not an MMX instruction. */
 static int mmx(CPU *c, const Insn *i) {
     int o = i->opc & 0xff, p = i->opc >> 8, mr = i->reg & 7, mm = i->rm & 7, W = i->rex & 8;
@@ -2260,20 +2288,15 @@ static int mmx(CPU *c, const Insn *i) {
         else
             c->st[mr].m = c->x[i->rm].q[0], c->st[mr].se = 0xffff;
     } else if (o == 0x2a) {
-        s = i->mem ? rd(c, a, 8) : c->st[mm].m;
-        if (p)
-            c->x[i->reg].lf[0] = (s32)s, c->x[i->reg].lf[1] = (s32)(s >> 32);
-        else {
-            volatile float f0 = (s32)s, f1 = (s32)(s >> 32);
-            c->x[i->reg].f[0] = f0, c->x[i->reg].f[1] = f1;
-        }
+        in.q[0] = i->mem ? rd(c, a, 8) : c->st[mm].m;
+        mmx_convert(c, o, p, &in, &c->x[i->reg]);
+        if (p && i->mem) // the one form that leaves the x87 state alone
+            return 1;
     } else if (both) {
-        if (i->mem)
-            mem(c, a, &in, p ? 16 : 8, 0, USER);
-        else
-            in = c->x[i->rm];
-        u32 x0 = cvt32(p ? ind_(in.lf[0]) : inf_(in.f[0]), o == 0x2c), x1 = cvt32(p ? ind_(in.lf[1]) : inf_(in.f[1]), o == 0x2c);
-        c->st[mr].m = x0 | (u64)x1 << 32, c->st[mr].se = 0xffff;
+        srcx(c, i, &in, p ? 16 : 8, p);
+        Xmm out = {0};
+        mmx_convert(c, o, p, &in, &out);
+        c->st[mr].m = out.q[0], c->st[mr].se = 0xffff;
     } else if (o == 0x7f || o == 0xe7) {
         if (i->mem)
             wr(c, a, c->st[mr].m, 8);
@@ -2698,14 +2721,7 @@ static void exec(CPU *c, const Insn *i, u64 *next) {
             UD;
         if (c->cr0 & 8)
             trap(c, V_NM, -1);
-        // The host FPCR mirrors MXCSR (hv_set_mxcsr): bit 0 = DAZ, bits 23:22 the
-        // rounding mode, bit 24 = FTZ, bits 1-2 = the x86 NaN handling of AH|NEP.
-        static const u8 rm[4] = {0, 2, 1, 3};
-        u32 m = c->mxcsr;
-        u64 nf = 6 | (u64)rm[m >> 13 & 3] << 22 | (u64)(m >> 15 & 1) << 24 | (m >> 6 & 1), of;
-        soft_fz = 0;
-        if (no_afp)
-            nf &= 3 << 22, soft_fz = (m >> 6 & 1) | (m >> 14 & 2);
+        u64 nf = sse_fpcr(c), of;
         __asm__ volatile("mrs %0, fpcr" : "=r"(of));
         Trap *up = c->jmp, t;
         c->jmp = &t;

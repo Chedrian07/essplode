@@ -72,7 +72,8 @@ Self-modifying code is caught by write-protecting code granules in stage 2
 `kill_block()` (restoring links, writing `BRK #2` to the first word, dropping the block
 from the hash/page lists). `heat` counts writes; after `HOT` the granule is unprotected
 and hot blocks check their source bytes with `_vm_check` and exit `EX_STALE` if they
-differ. A write to a protected page leaves the VM as `EX_SAVE`, is retried by the
+differ. `cool_down()` protects such a granule again after 2 seconds, and after four times as
+long each time it soon gets hot again (`cooled`, up to 512 seconds). A write to a protected page leaves the VM as `EX_SAVE`, is retried by the
 interpreter, and reaches `mmu_on_write`/`on_write()` through `ram_write()`. A CR3 switch (`space_switch`) or INVPCID/INVLPG that affects code calls
 `mmu_on_flush`/`mmu_on_invlpg`: kernel translations and links are cleared with
 `kernel_moved()`, the affected per-core jump cache and shadow stack are cleared, or

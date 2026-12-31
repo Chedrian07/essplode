@@ -20,7 +20,8 @@ one of them has been tried:
 |---|---|
 | M4 family | Yes: Essplode is developed on an M4 Max with macOS 27.3 |
 | M1, M2 | The emulator's own tests pass (M1 on macOS 27.3, M2 on macOS 27.2). Whole systems, 3D, sound and network have not been tried there |
-| M3 and M5 families, MacBook Neo | Not yet. They should work |
+| M3 Max | Yes, by a contributor, with Windows 10 |
+| Other M3 chips, M5 family, MacBook Neo | Hardly or not yet. They should work |
 
 The M1 and M2, and probably the M3, lack a feature (FEAT_AFP) that the M4 has, so
 some programs that calculate a lot with fractions run slower there. Essplode asks

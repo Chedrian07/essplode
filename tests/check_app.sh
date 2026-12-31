@@ -798,6 +798,39 @@ let neitherISO = try windowsDisc("neither", ["EnterpriseEval"])
 precondition(WindowsDisc.editions(bothISO) == [WindowsEdition(index: 1, id: "Core"), WindowsEdition(index: 2, id: "CoreN"), WindowsEdition(index: 3, id: "Professional")])
 precondition(WindowsDisc.editions(homeISO).map(\.id) == ["CoreSingleLanguage", "Core"])
 precondition(WindowsDisc.editions(winISO).isEmpty && WindowsDisc.editions(haikuISO).isEmpty && WindowsDisc.editions(testSupport.appendingPathComponent("missing.iso")).isEmpty)
+// Vista discs: one that UEFI cannot start is refused before a machine is made.
+func vistaDisc(_ name: String, platform: UInt8? = nil, fat: Int? = nil) throws -> URL {
+    let iso = testSupport.appendingPathComponent("vista-\(name).iso")
+    try makeFakeISO(at: iso, volumeID: "LRMSPXFRE_EN_DVD")
+    var d = try Data(contentsOf: iso)
+    let boot = 17 * 2048, catalog = 20 * 2048
+    d.replaceSubrange(boot..<boot + 6, with: Data([0]) + Data("CD001".utf8))
+    d.replaceSubrange(boot + 7..<boot + 30, with: Data("EL TORITO SPECIFICATION".utf8))
+    d[boot + 71] = 20
+    d[catalog] = 1; d[catalog + 32] = 0x88; d[catalog + 40] = 21 // the entry for a BIOS
+    if let fat { d.replaceSubrange(21 * 2048 + fat..<21 * 2048 + fat + 3, with: Data("FAT".utf8)) }
+    if let platform { d[catalog + 64] = 0x91; d[catalog + 65] = platform; d[catalog + 96] = 0x88; d[catalog + 104] = 22 }
+    try d.write(to: iso)
+    return iso
+}
+let biosVista = try vistaDisc("bios"), efiVista = try vistaDisc("efi", platform: 0xef)
+let cutVista = testSupport.appendingPathComponent("vista-cut.iso")
+try Data(contentsOf: efiVista).prefix(22 * 2048).write(to: cutVista) // the entry is there, what it points to is not
+for (iso, starts) in [(efiVista, true), (try vistaDisc("fat16", fat: 54), true), (try vistaDisc("fat32", fat: 82), true), (biosVista, false),
+                      (try vistaDisc("other", platform: 1), false), (cutVista, false), (winISO, false), (bothISO, false),
+                      (testSupport.appendingPathComponent("missing.iso"), false)] {
+    precondition(WindowsDisc.startsOnUEFI(iso) == starts, "\(iso.lastPathComponent) starts: \(starts)")
+}
+let udfFiles = testSupport.appendingPathComponent("vista-udf"), udfVista = testSupport.appendingPathComponent("vista-udf.iso")
+try FileManager.default.createDirectory(at: udfFiles.appendingPathComponent("EFI/Boot"), withIntermediateDirectories: true)
+try Data("test".utf8).write(to: udfFiles.appendingPathComponent("EFI/Boot/bootx64.efi"))
+let hybrid = Process()
+hybrid.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+hybrid.arguments = ["makehybrid", "-quiet", "-iso", "-udf", "-default-volume-name", "VISTA", "-o", udfVista.path, udfFiles.path]
+try hybrid.run(); hybrid.waitUntilExit()
+precondition(hybrid.terminationStatus == 0 && WindowsDisc.startsOnUEFI(udfVista), "a startup file in UDF is enough")
+do { _ = try store.createMachine(name: "Old Vista", os: "Windows Vista", isoPath: biosVista.path, diskSize: "64g"); preconditionFailure("a Vista disc that cannot start") }
+catch { precondition(error.localizedDescription.contains("no UEFI startup entry"), error.localizedDescription) }
 let plainXML = "<WIM><IMAGE INDEX=\"6\"><WINDOWS><EDITIONID>Professional</EDITIONID></WINDOWS></IMAGE></WIM>"
 precondition(WindowsDisc.parse(plainXML.data(using: .utf16LittleEndian)!) == [WindowsEdition(index: 6, id: "Professional")], "a list without a byte order mark")
 let outside = testSupport.appendingPathComponent("outside.txt")
@@ -817,7 +850,7 @@ for os in ["Windows 11", "Windows 10", "Windows 7", "Windows Vista", "Ubuntu", "
 }
 let cutISO = testSupport.appendingPathComponent("wim-cut.iso") // a download that stopped anywhere must not crash the sheet
 let wholeDisc = try Data(contentsOf: bothISO)
-for cut in stride(from: 256 * 2048, to: wholeDisc.count, by: 2048) { try wholeDisc.prefix(cut).write(to: cutISO); _ = WindowsDisc.editions(cutISO) }
+for cut in stride(from: 256 * 2048, to: wholeDisc.count, by: 2048) { try wholeDisc.prefix(cut).write(to: cutISO); _ = WindowsDisc.editions(cutISO); _ = WindowsDisc.startsOnUEFI(cutISO) }
 struct Repeatable: RandomNumberGenerator { // the same damage on every run
     var state: UInt64 = 7
     mutating func next() -> UInt64 { state ^= state << 13; state ^= state >> 7; state ^= state << 17; return state }
@@ -826,7 +859,13 @@ var damaged = Repeatable()
 for _ in 0..<400 {
     var d = wholeDisc
     for _ in 0..<40 { d[Int.random(in: 32768..<d.count, using: &damaged)] = UInt8.random(in: 0...255, using: &damaged) }
-    try d.write(to: cutISO); _ = WindowsDisc.editions(cutISO)
+    try d.write(to: cutISO); _ = WindowsDisc.editions(cutISO); _ = WindowsDisc.startsOnUEFI(cutISO)
+}
+let wholeVista = try Data(contentsOf: efiVista)
+for _ in 0..<400 {
+    var d = wholeVista
+    for _ in 0..<20 { d[Int.random(in: 17 * 2048..<21 * 2048, using: &damaged)] = UInt8.random(in: 0...255, using: &damaged) }
+    try d.write(to: cutISO); _ = WindowsDisc.startsOnUEFI(cutISO)
 }
 let setupRepo = Paths.setupFiles, answers = setupRepo.appendingPathComponent("tools/win11/autounattend.xml")
 try FileManager.default.createDirectory(at: answers.deletingLastPathComponent(), withIntermediateDirectories: true)

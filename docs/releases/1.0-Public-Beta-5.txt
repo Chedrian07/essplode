@@ -1,0 +1,3 @@
+- Windows no longer crashes or stops during setup on a Mac with an M3 Max. Thanks to chinyaev, who found the cause and fixed it.
+- Many Unity games run faster, among them CloverPit and DREDGE.
+- New Machine says so when a Windows Vista disc cannot start, instead of making a machine that stops at a startup error.

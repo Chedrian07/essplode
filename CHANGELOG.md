@@ -2,6 +2,12 @@
 
 What changed in Essplode, newest first. It was called Cumpute until 1.0 Public Beta.
 
+## 1.0 Public Beta 5
+
+- Windows no longer crashes or stops during setup on a Mac with an M3 Max. Thanks to chinyaev, who found the cause and fixed it.
+- Many Unity games run faster, among them CloverPit and DREDGE.
+- New Machine says so when a Windows Vista disc cannot start, instead of making a machine that stops at a startup error.
+
 ## 1.0 Public Beta 4
 
 - OpenGL 3.3 in Windows 7, 10 and 11, drawn by the Mac's GPU, for 64-bit and 32-bit programs. In a Windows you already have, choose

@@ -23,6 +23,32 @@ enum WindowsDisc {
         return []
     }
 
+    /// Whether the firmware finds something to start on the disc. Discs list what starts a PC in a boot catalog (El Torito), and
+    /// a UEFI entry there points to a small FAT image. The first 64-bit Vista has none, and copying tools often drop it.
+    static func startsOnUEFI(_ url: URL) -> Bool {
+        let fd = open(url.path, O_RDONLY | O_CLOEXEC)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        func block(_ at: Int) -> [UInt8]? {
+            var b = [UInt8](repeating: 0, count: 2048)
+            return b.withUnsafeMutableBytes { pread(fd, $0.baseAddress, 2048, off_t(at) * 2048) } == 2048 ? b : nil
+        }
+        for at in 16..<32 {
+            guard let d = block(at), d[1..<6].elementsEqual("CD001".utf8), d[0] != 255 else { break }
+            guard d[0] == 0, d[7..<30].elementsEqual("EL TORITO SPECIFICATION".utf8), let catalog = block(UDF.le(d, 71, 4)) else { continue }
+            var platform = catalog[1]
+            for i in stride(from: 32, to: 2048, by: 32) {
+                if catalog[i] == 0x90 || catalog[i] == 0x91 { platform = catalog[i + 1] }
+                guard catalog[i] == 0x88, let image = block(UDF.le(catalog, i + 8, 4)) else { continue }
+                // The firmware tries every entry, whatever platform it names, so a FAT image counts too (FAT12 and 16, or FAT32).
+                if platform == 0xef || [54, 82].contains(where: { image[$0..<$0 + 3].elementsEqual("FAT".utf8) }) { return true }
+            }
+        }
+        // Without an entry, the firmware can still find this file in a UDF file system. When in doubt, the disc is let through.
+        guard let disc = UDF(url), let efi = disc.find("efi", in: disc.root), let boot = disc.find("boot", in: efi) else { return false }
+        return disc.find("bootx64.efi", in: boot) != nil
+    }
+
     /// The WIM header says where its XML is: 7 bytes of size, one of flags, 8 of offset, from byte 72.
     private static func imageList(_ disc: UDF, _ file: UDF.File) -> Data? {
         guard let head = disc.read(file, at: 0, count: 96), head.starts(with: Array("MSWIM\0\0\0".utf8)) else { return nil }

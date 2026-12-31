@@ -1083,6 +1083,7 @@ struct NewMachinePanel: View {
     private func useInstaller(_ url: URL) {
         guard !working else { return } // a drop while the machine is being created changes nothing
         errorMessage = MachineStore.discProblem(url) ?? (MachineStore.isARMDisc(url) ? "“\(url.lastPathComponent)” is the ARM version. Essplode runs the 64-bit PC version (x64 or amd64)." : nil)
+        if errorMessage == nil && MachineStore.detectISO(url).family == "windowsvista" { errorMessage = MachineStore.vistaProblem(url) }
         if errorMessage != nil { return }
         isoPath = url.path
         isoAuto = false
@@ -1180,7 +1181,7 @@ struct NewMachinePanel: View {
             return da > db
         }.first { url in // the newest that is a disc; one that is still in the cloud is not fetched just to look at it
             var st = stat()
-            return stat(url.path, &st) == 0 && st.st_flags & UInt32(SF_DATALESS) == 0 && MachineStore.discProblem(url) == nil && !MachineStore.isARMDisc(url)
+            return stat(url.path, &st) == 0 && st.st_flags & UInt32(SF_DATALESS) == 0 && MachineStore.discProblem(url) == nil && !MachineStore.isARMDisc(url) && (!vista || MachineStore.vistaProblem(url) == nil)
         }?.path
     }
 }

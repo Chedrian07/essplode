@@ -107,6 +107,16 @@ static void prune_page(Block *b, u32 *q) { // q: what leads to b, an entry of pa
 static u8 *gmask, *heat; // all cores': which ones have code from a granule, which is then write-protected; how often it was written
 enum { HOT = 40 };
 static int heat_get(u64 g) { return __atomic_load_n(&heat[g], __ATOMIC_RELAXED); }
+/* A page is often written while a program puts its code there and never again, and memory is used again for something else. So a hot
+ * granule cools down after a while: its blocks go, and new ones are protected instead of checking their bytes each time they run. One
+ * that soon gets hot again stays so four times as long as before. All under sh_mu, but for hot_next. */
+typedef struct { u32 g; u64 due; } HotG;
+static struct { u32 at : 28, level : 4; } *cooled; // when a granule last cooled down, in seconds of host_ns(), and for how long it had been hot
+static HotG *hots;
+static u32 nhots, maxhots;
+static u64 hot_next = ~0ull; // when to look at hots again
+static u64 st_cooled, st_hot_again;
+enum { HOT_SECONDS = 2, HOT_LEVELS = 4, HOT_AGAIN = 8 }; // writes until a granule that has cooled down is hot again
 static int jit_hist, jit_no_batch, jit_no_revive;
 enum { MAXBATCH = 8 };
 #define klinks KLINKS
@@ -2016,7 +2026,8 @@ static int sse_ok(const Insn *i) {
     case 0x2b: return px < 2 && i->mem;
     case 0x12: case 0x16: return px == 1 ? i->mem : px == 0;
     case 0x13: case 0x17: return px < 2 && i->mem;
-    case 0x2a: case 0x2c: case 0x2d: return px >= 2;
+    case 0x2a: return 1;
+    case 0x2c: case 0x2d: return px != 1 || !i->mem; // from memory it needs 16-byte alignment
     case 0x50: return px < 2 && !i->mem;
     case 0x5b: return px < 3;
     case 0xe6: return px != 0;
@@ -2477,12 +2488,38 @@ static int sse_late(int o, int px, int d, int W, int dbl, int scalar, int slg) {
     return 1;
 }
 
+static void mmx_convert(void) { // CVTPI2PS, CVTPI2PD, CVT(T)PS2PI, CVT(T)PD2PI: the SSE2 forms, on a register of the other kind
+    int o = I->opc & 0xff, dbl = I->opc >> 8;
+    Insn c = *I;
+    const Insn *was = I;
+    c.mem = 0, c.rm = VT0, c.reg = VT3;
+    if (I->mem)
+        ea(3), mem_ls(3, 1, 1, VT0);
+    else if (o == 0x2a)
+        mmreg(1, I->rm, VT0);
+    else if (dbl)
+        c.rm = I->rm;
+    else // the upper half takes no part
+        v3(N_ORR16B & ~(1u << 30), VT0, I->rm, I->rm);
+    c.opc = o == 0x2a ? (dbl ? 0x2e6 : 0x5b) : dbl ? (o == 0x2c ? 0x1e6 : 0x3e6) : o == 0x2c ? 0x25b : 0x15b;
+    I = &c, sse(), I = was;
+    if (o != 0x2a)
+        return mmreg(0, I->reg, VT3);
+    if (dbl)
+        vmov(I->reg, VT3);
+    else
+        ins(3, I->reg, 0, VT3, 0);
+    if (!dbl || !I->mem) // CVTPI2PD from memory leaves the x87 state alone
+        mmstate();
+}
 static void sse(void) {
     if (I->opc < 0x100) {
         int o = I->opc & 0xff;
         if (mmx_ok(I) && !(o >= 0x10 && o <= 0x5f) && o != 0xc2 && o != 0xc6)
             return mmx_op();
     }
+    if (I->opc == 0x2a || I->opc == 0x2c || I->opc == 0x2d || I->opc == 0x12a || I->opc == 0x12c || I->opc == 0x12d)
+        return mmx_convert();
     if (I->opc >> 8 == 1 && shift_reg(I->opc & 0xff)) {
         int s = srcx(4);
         if (s == I->reg) // the count is the register itself
@@ -4876,6 +4913,11 @@ static Block *translate(u64 va, u64 pa0, u64 pa1, const u8 *bytes, u32 *ep_out, 
         *retry = 1;
         return 0;
     }
+    if (hot && heat_get(pa0 >> hv_gs) < HOT && (pa1 == ~0ull || heat_get(pa1 >> hv_gs) < HOT)) { // it cooled down meanwhile
+        sh_unlock();
+        *retry = 1;
+        return 0;
+    }
     int dead = 0;
     Block *dup = jit_hist ? lookup_churn(va, pa0, pa1, &dead) : lookup(va, pa0, pa1);
     if (dup) {
@@ -5010,6 +5052,46 @@ static void kill_block(Block *b) {
 }
 /* Guest RAM at pa changes: this core's blocks made from those bytes die. Within a page. 1: the granule has no code left, and the
  * caller gives it back once it has unlocked sh_mu (see messages). */
+static void got_hot(u64 g) {
+    u64 now = host_ns();
+    u32 sec = now / 1000000000 | 1, level = cooled[g].level; // odd, as cooled[].at is
+    if (cooled[g].at) {
+        st_hot_again++;
+        level = ((sec - cooled[g].at) & 0xfffffff) > (u32)HOT_SECONDS << 2 * level ? 0 : level < HOT_LEVELS ? level + 1 : level;
+    }
+    cooled[g].level = level;
+    if (nhots == maxhots)
+        hots = realloc(hots, (maxhots = maxhots * 2 + 256) * sizeof *hots);
+    u64 due = now + ((u64)HOT_SECONDS << 2 * level) * 1000000000;
+    hots[nhots++] = (HotG){g, due};
+    if (due < hot_next)
+        ST(hot_next, due);
+}
+static void cool_down(void) {
+    u64 now = host_ns(), next = ~0ull;
+    if (now < LD(hot_next))
+        return;
+    sh_lock();
+    if (now >= hot_next) { // no other core was here first
+        int n = 0;
+        for (u32 k = 0; k < nhots;) {
+            if (hots[k].due > now || n == 8) { // a few at a time: the other cores may be waiting for the lock
+                if (hots[k].due < next)
+                    next = hots[k].due;
+                k++;
+                continue;
+            }
+            u64 g = hots[k].g;
+            hots[k] = hots[--nhots];
+            kill_granule(g, ~0ull); // as good as before for a core that is in one: they check their bytes themselves
+            cooled[g].at = (now / 1000000000 & 0xfffffff) | 1; // odd, for 0 is never
+            __atomic_store_n(&heat[g], HOT - HOT_AGAIN, __ATOMIC_RELAXED);
+            st_cooled++, n++;
+        }
+        ST(hot_next, next < now + 20000000 ? now + 20000000 : next);
+    }
+    sh_unlock();
+}
 static int own_write(CPU *c, u64 pa, int n) {
     u32 lo = pa & 4095, hi = lo + n;
     for (u32 *q = &pages[pa >> 12]; *q;) {
@@ -5023,8 +5105,11 @@ static int own_write(CPU *c, u64 pa, int n) {
     }
     u64 g = pa >> hv_gs;
     int h = heat_get(g);
-    if (h < 255)
-        __atomic_store_n(&heat[g], h + 1, __ATOMIC_RELAXED), h++;
+    if (h < 255) {
+        __atomic_store_n(&heat[g], ++h, __ATOMIC_RELAXED);
+        if (h == HOT)
+            got_hot(g);
+    }
     if (h >= HOT) { // written again and again: from now on its blocks check their own bytes
         kill_granule(g, pa);
         return 1;
@@ -5185,6 +5270,7 @@ void jit_init(CPU *c) {
         xhead = calloc(c->memtop >> hv_gs, 4), xnext = calloc(MAXBLOCKS, 4);
         gmask = calloc(c->memtop >> hv_gs, 1);
         heat = calloc(c->memtop >> hv_gs, 1);
+        cooled = calloc(c->memtop >> hv_gs, sizeof *cooled);
         for (int k = 0; k < MAXCPU; k++)
             pthread_mutex_init(&core[k].mu, 0);
         for (u32 k = 0; k < sizeof simple / sizeof *simple; k++)
@@ -5220,6 +5306,10 @@ void jit_init(CPU *c) {
 }
 void jit_reset_heat(CPU *c) {
     memset(heat, 0, c->memtop >> hv_gs);
+    if (st_cooled)
+        memset(cooled, 0, (c->memtop >> hv_gs) * sizeof *cooled);
+    nhots = 0;
+    ST(hot_next, ~0ull);
 }
 void jit_reset(CPU *c) { // everything goes, and what was learnt of the pages
     if (!c->id) {
@@ -5322,6 +5412,9 @@ void jit_run(CPU *c) {
     while (!c->halted && !c->irq) {
         hv_throttle(c);
         jit_poll(c);
+        static _Thread_local u32 turns;
+        if (!(++turns & 63) && LD(hot_next) != ~0ull)
+            cool_down();
         if (jit_hist) { // the totals every 20 s, in case the run never ends cleanly
             static _Thread_local u64 next;
             u64 now = host_ns();
@@ -5522,7 +5615,7 @@ void jit_stats(void) {
             st_kill_blocks, st_stale, st_revive_hit, st_revive_hit_pi, st_revive_miss, st_revive_byte_miss, st_revive_bytes, st_revive_put, st_revive_turn);
     fprintf(stderr, "jit: relocated hits VM %llu host %llu, CPL 0 %llu blocks %llu ARM bytes, CPL 3 %llu blocks %llu ARM bytes\n",
             cpu->reloc_vm, cpu->reloc_host, st_blocks[0], st_bytes[0], st_blocks[3], st_bytes[3]);
-    fprintf(stderr, "jit: granule kills: %llu blocks on the written page, %llu on other pages; %llu writes to granules with no code; %llu hot translations\n", st_kg_same, st_kg_other, st_kg_empty, st_hot);
+    fprintf(stderr, "jit: granule kills: %llu blocks on the written page, %llu on other pages; %llu writes to granules with no code; %llu hot translations; %u granules hot, %llu cooled down, %llu hot again\n", st_kg_same, st_kg_other, st_kg_empty, st_hot, nhots, st_cooled, st_hot_again);
     fprintf(stderr, "jit: links too far for a branch, sent through the jump cache: %llu; INVLPG of user code: %llu pages, %llu address spaces\n", cpu->nfar, cpu->npurge, cpu->nforget);
     fprintf(stderr, "jit: vm_miss gave up: walk %llu, no block %llu, second page %llu, local full %llu\n", cpu->nwhy[0], cpu->nwhy[1], cpu->nwhy[2], cpu->nwhy[3]);
     fprintf(stderr, "jit: vm_invlpg gave up: kernel far links %llu, no ASID %llu\n", cpu->nwhy[4], cpu->nwhy[5]);
