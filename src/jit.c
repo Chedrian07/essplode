@@ -133,7 +133,7 @@ static _Thread_local Block *blk;
 static _Thread_local u64 st_blocks[4], st_bytes[4];
 #define vpn_code VPN_CODE
 static _Thread_local u64 st_insn, st_exit[EX_COUNT], st_flush, st_smc, st_ns, st_stale, st_renum, st_lock, st_lock_ns;
-static _Thread_local u64 st_all_wipes, st_dead_retrans, st_pa_match_va_diff;
+static _Thread_local u64 st_all_wipes, st_pa_match_va_diff;
 static _Thread_local u64 st_kg_same, st_kg_other, st_kg_empty, st_hot;
 
 /* ---- flags ---- */
@@ -1406,7 +1406,8 @@ static void indirect(int call) { // to JTARGET, through the jump cache
         movr(1, 17, JTARGET);
     else
         logic(1, 2, 0, 17, JTARGET, RCTX, LSL, 0);
-    ubfx(T0, 17, 0, 17); // JC_MASK
+    logic(1, 2, 0, T0, 17, 17, LSR, JC_SHIFT); // JC_IX
+    ubfx(T0, T0, 0, 17);
     addsub(1, 0, 0, T0, RJC, T0, LSL, 4);
     e(0xa9400000u | T2 << 10 | T0 << 5 | T1); // ldp T1, T2, [T0]
     movr(1, 16, JTARGET);
@@ -4321,9 +4322,11 @@ static void evict_area_locked(u32 area) {
         u32 i = ids[k];
         Block *b = &blocks[i];
         Back prev = back[i];
-        *BACK_HASH(prev.hash) = b->hnext;
-        if (b->hnext)
-            back[b->hnext - 1].hash = prev.hash;
+        if (prev.hash) { // 0: died and left the chain, see unhash
+            *BACK_HASH(prev.hash) = b->hnext;
+            if (b->hnext)
+                back[b->hnext - 1].hash = prev.hash;
+        }
         if (prev.page)
             *BACK_PAGE(prev.page) = b->pnext;
         if (b->pnext)
@@ -4378,19 +4381,6 @@ static void translate_reserve(u32 nb) {
 #if 0
 #include "store.h"
 #endif
-static Block *lookup_churn(u64 va, u64 pa0, u64 pa1, int *dead) { // under sh_mu
-    *dead = 0;
-    for (int r = may_reloc(cpu, tcpl, tmode); r >= 0; r--)
-        for (u32 i = hash[block_hash(va, pa0, tcpl, r)]; i; i = blocks[i - 1].hnext) {
-            Block *b = &blocks[i - 1];
-            if (matches_va(b, va) && b->pa0 == pa0 && b->dead)
-                *dead = 1;
-            if (matches_va(b, va) && b->pa0 == pa0 && b->cpl == tcpl && b->mode == tmode && b->env == block_env(cpu) && !b->dead &&
-                (BPA1(b) == ~0ull || BPA1(b) == pa1))
-                return b;
-        }
-    return 0;
-}
 static void count_pa_other(u64 va, u64 pa0) { // under sh_mu, after a miss; prunes dead blocks as it goes
     int found = 0;
     for (u32 *q = &pages[pa0 >> 12]; *q;) {
@@ -4919,18 +4909,15 @@ static Block *translate(u64 va, u64 pa0, u64 pa1, const u8 *bytes, u32 *ep_out, 
         *retry = 1;
         return 0;
     }
-    int dead = 0;
-    Block *dup = jit_hist ? lookup_churn(va, pa0, pa1, &dead) : lookup(va, pa0, pa1);
+    Block *dup = lookup(va, pa0, pa1);
     if (dup) {
         sh_unlock();
         st_ns += host_ns() - t0;
         *ep_out = ep;
         return dup;
     }
-    if (jit_hist) {
-        st_dead_retrans += dead;
+    if (jit_hist)
         count_pa_other(va, pa0);
-    }
     if (hot)
         st_hot++;
     if (!po.revived)
@@ -5023,7 +5010,7 @@ static void kernel_moved(u64 va, int all) {
         for (int b = 0; b < 2; b++) { // blocks from this page, and from the one before that may end in it
             u64 v = va - b * 4096;
             for (u32 i = 0; i < 4096; i++) {
-                u64 *t = &j[((v & (JC_MASK & ~0xfffull)) | i) * 2];
+                u64 *t = &j[((JC_IX(v) & ~0xfffu) | i) * 2];
                 if (t[0] >> 12 == v >> 12)
                     t[0] = ~0ull;
             }
@@ -5043,9 +5030,21 @@ static void unlink_in(Block *b) {
     in_unlock(b);
 }
 static u64 jc_tag(CPU *c, u64 va) { return va >> 63 && !c->cpl ? va : va ^ c->ctx; }
+/* Takes a dead block out of its hash chain; the caller holds sh_mu. A program that rewrites one piece of code again and again would
+ * leave thousands behind otherwise, and every lookup there would walk past them all. b->hnext stays: a core may be at b right now. */
+static void unhash(Block *b) {
+    Back *k = &back[b - blocks];
+    if (!k->hash)
+        return;
+    if (b->hnext)
+        back[b->hnext - 1].hash = k->hash;
+    __atomic_store_n(BACK_HASH(k->hash), b->hnext, __ATOMIC_RELEASE);
+    k->hash = 0;
+}
 static void kill_block(Block *b) {
     st_kill_blocks++;
     unlink_in(b);
+    unhash(b);
     // Incoming links are gone. A stale entry lands on BRK #2 and the host finds this block's VA.
     __atomic_store_n(&BCODE(b)[0], 0xd4200040u, __ATOMIC_RELEASE);
     sys_icache_invalidate(BCODE(b), 4);
@@ -5515,11 +5514,11 @@ void jit_run(CPU *c) {
         }
         case EX_MISS:
             if ((b = find(c, c->rip))) {
-                u64 t = jc_tag(c, c->rip), *j = (u64 *)jc + (t & JC_MASK) * 2;
+                u64 t = jc_tag(c, c->rip), *j = (u64 *)jc + JC_IX(t) * 2;
                 if (mmu_local && t >> 63) {
                     if (c->nlocal >= 1024)
                         local_moved(c);
-                    c->local[c->nlocal++] = t & JC_MASK;
+                    c->local[c->nlocal++] = JC_IX(t);
                 }
                 if (!c->cpl && !(c->rip >> 63))
                     c->low0[c->slot] = 1;
@@ -5631,8 +5630,8 @@ void jit_stats(void) {
         fprintf(stderr, "jit: hash chains: longest %u, %u with more than 16 blocks\n", longest, busy);
     }
     fprintf(stderr, "jit: find: %llu here, %llu from the store, %llu translated\n", st_found[0], st_found[1], st_found[2]);
-    fprintf(stderr, "jit: translation churn: all wipes %llu, flushes %llu, dead re-translations %llu, same pa other va %llu\n",
-            st_all_wipes, st_flush, st_dead_retrans, st_pa_match_va_diff);
+    fprintf(stderr, "jit: translation churn: all wipes %llu, flushes %llu, same pa other va %llu\n",
+            st_all_wipes, st_flush, st_pa_match_va_diff);
     fprintf(stderr, "jit: sh_lock: %llu calls, %.1f ms waiting for the mutex; %llu code chunks reserved\n", st_lock, st_lock_ns / 1e6, __atomic_load_n(&st_chunks, __ATOMIC_RELAXED));
     fprintf(stderr, "jit: EX_LINK exits by reason: linked %llu, already linked %llu, kernel local %llu, branch too far %llu, dead %llu, no block %llu, flushed %llu, to a new block %llu; all cores stopped for changed code: %llu\n", lk_st[LK_LINKED], lk_st[LK_ALREADY], lk_st[LK_LOCAL], lk_st[LK_TOOFAR], lk_st[LK_DEAD], lk_st[LK_NOBLOCK], lk_st[LK_FLUSH], lk_st[LK_NEW], st_sync);
     if (jit_x87stat) {
@@ -5646,7 +5645,7 @@ void jit_stats(void) {
     }
     fprintf(stderr, "jit: links made in the VM: near %llu, far %llu\n", cpu->nlinked_near, cpu->nlinked_far);
     fprintf(stderr, "jit: guest #PF: delivered in the VM %llu, host fallback %llu\n", cpu->npf_in, cpu->npf_fb);
-    fprintf(stderr, "jit: exits: link %llu, jump miss %llu, interpret %llu, irq %llu, fault %llu, stage 2 %llu, io %llu; MMIO traps %llu, MMIO fast %llu, slow %llu, all %llu; in the VM: pages mapped %llu, jumps found %llu, links made %llu, address space switches %llu (%llu records, %llu walks)\n",
+    fprintf(stderr, "jit: exits: link %llu, jump miss %llu, interpret %llu, irq %llu, fault %llu, stage 2 %llu, io %llu; MMIO traps %llu, MMIO fast %llu, slow %llu, all %llu; in the VM: pages mapped %llu, jumps found %llu, links made %llu, address space switches %llu (%llu entries checked, %llu walks)\n",
             st_exit[EX_LINK], st_exit[EX_MISS], st_exit[EX_INTERP], st_exit[EX_IRQ], st_exit[EX_FAULT], st_exit[EX_SAVE], st_exit[EX_IO], cpu->nmmio, cpu->nmmio_fast, cpu->nmmio - cpu->nmmio_fast, cpu->nexits, cpu->nfill, cpu->nmiss, cpu->nlinked_near + cpu->nlinked_far, cpu->ncr3, cpu->nrec, cpu->nwalked);
 }
 #ifdef CHECK_JIT

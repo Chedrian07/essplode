@@ -94,7 +94,7 @@ S_NOINL int deliver_pf(CPU *c, u64 va, u32 err) {
     u64 old_ctx = c->ctx, target_pc = 0;
     u32 old_cpl = c->cpl;
     u64 tag = target >> 63 ? target : target ^ c->ctxs[0];
-    u64 *j = (u64 *)((u8 *)c + E_JC) + (tag & JC_MASK) * 2;
+    u64 *j = (u64 *)((u8 *)c + E_JC) + JC_IX(tag) * 2;
     if (j[0] == tag && translated_pc(j[1]))
         target_pc = j[1];
     else {
@@ -297,11 +297,11 @@ __attribute__((section("__TEXT,__vmrt,regular,pure_instructions"), used)) u64 vm
     if (local) {
         if (c->nlocal >= 1024)
             return c->nwhy[3]++, 0;
-        c->local[c->nlocal++] = va & JC_MASK;
+        c->local[c->nlocal++] = JC_IX(va);
     }
     if (!user && !(va >> 63))
         c->low0[c->slot] = 1;
-    u64 t = kern ? va : va ^ c->ctx, *j = (u64 *)((u8 *)c + E_JC) + (t & JC_MASK) * 2;
+    u64 t = kern ? va : va ^ c->ctx, *j = (u64 *)((u8 *)c + E_JC) + JC_IX(t) * 2;
     j[0] = t, j[1] = at;
 #ifndef CHECK_JIT
     c->nmiss++;
@@ -325,7 +325,7 @@ S_FN void purge_page(CPU *c, u64 va, u32 n) {
     u64 *j = (u64 *)((u8 *)c + E_JC);
     for (int k = c->low0[c->slot] ? 0 : 1; k < 2; k++) {
         u64 tag = ((va | 4095) ^ c->ctxs[k]) & ~(u64)(n - 1); // the context leaves the low 4 bits alone
-        u64 *t = &j[(tag & JC_MASK) * 2], *e = t + n * 2;
+        u64 *t = &j[(JC_IX(tag) & ~(n - 1)) * 2], *e = t + n * 2;
         for (; t < e; t += 2)
             if (!(((t[0] ^ tag) & ~(1ull << 47)) >> 12)) // bit 47: 32-bit code
                 t[0] = ~0ull;
@@ -367,7 +367,7 @@ __attribute__((section("__TEXT,__vmrt,regular,pure_instructions"), used)) u64 vm
             for (int b = 0; b < 2; b++) { // blocks from this page, and from the one before that may end in it
                 u64 v = va - b * 4096;
                 for (u32 i = 0; i < 4096; i++) {
-                    u64 *t = &j[((v & (JC_MASK & ~0xfffull)) | i) * 2];
+                    u64 *t = &j[((JC_IX(v) & ~0xfffu) | i) * 2];
                     if (t[0] >> 12 == v >> 12)
                         t[0] = ~0ull;
                 }

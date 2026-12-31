@@ -358,6 +358,8 @@ static int swz_channels(u32 format, u32 kind, u32 flags, MTLTextureSwizzle *c) {
     MTLPixelFormat f;
     id<MTLBuffer> cursor; // DrawAuto arguments followed by the stream-output byte offset
     Store *s;             // a buffer's contents
+    Store *spare[8];      // what it had before and may have again, see renew()
+    u32 nspare;
     u64 bound;            // generation of the last full render binding
     u32 bindings;         // D_FULL for aliases, otherwise the CB slots
     int gpu;              // the GPU wrote to them
@@ -366,7 +368,11 @@ static int swz_channels(u32 format, u32 kind, u32 flags, MTLTextureSwizzle *c) {
     u64 gen, seen, back;  // gen: changes with the storage; seen: submission in which lin was last read; back: the last that writes to lin
 }
 @end
+static _Atomic u64 spare_bytes; // of all resources
 @implementation Res
+- (void)dealloc {
+    spare_bytes -= nspare * size;
+}
 @end
 @interface RView : NSObject {
 @public
@@ -942,6 +948,23 @@ static inline void upload_bytes(u8 *dst, const void *src, u32 n) {
 }
 static void gpu_wrote(Res *__unsafe_unretained r) { cb(), r->gpu = 1, r->wrote = cmds; }
 static int written_here(Res *__unsafe_unretained r) { return cmd && r->wrote == cmds; }
+// Another storage for a big dynamic buffer, whose program starts it over several times a frame. macOS clears new memory
+// page by page, which takes longer than to fill it, so what the GPU is through with goes round. Only within one
+// resource: a program never sees what another one wrote.
+static Store *renew(Res *__unsafe_unretained r) {
+    enum { SPARE_MOST = 8 << 20, SPARE_ALL = 128 << 20 };
+    Store *s = nil, *old = r->s;
+    for (u32 i = 0; i < r->nspare && !s; i++)
+        if (r->spare[i]->use <= done) {
+            s = r->spare[i], r->spare[i] = r->spare[--r->nspare], r->spare[r->nspare] = nil;
+            spare_bytes -= r->size;
+        }
+    if (!s && !(s = store(r->size, r->own)))
+        return nil;
+    if (!old->c && r->size <= SPARE_MOST && r->nspare < 8 && spare_bytes + r->size <= SPARE_ALL)
+        r->spare[r->nspare++] = old, spare_bytes += r->size;
+    return s;
+}
 // UPDATE borrows the handle slot, other callers hold their destination through the copy.
 static void write_buffer(Res *__unsafe_unretained r, u32 x, const void *b, u32 n, int flags) {
     if (x > r->size || n > r->size - x || !n)
@@ -966,7 +989,8 @@ static void write_buffer(Res *__unsafe_unretained r, u32 x, const void *b, u32 n
         gpu_wrote(r);
     } else {
         // The chunks array retains the old buffer even when place_store moves to a new chunk.
-        u8 *old = n < r->size ? bytes(r->s) : NULL;
+        // A chunk's piece may hold what another program wrote, so there everything is copied.
+        u8 *old = n < r->size && (r->s->c || !(flags & SFU_FRESH)) ? bytes(r->s) : NULL;
         u8 *dst;
         if (r->s->c) {
             place_store(r->s, r->size, 0);
@@ -974,7 +998,7 @@ static void write_buffer(Res *__unsafe_unretained r, u32 x, const void *b, u32 n
             if (old) preserve_ranges(dst, old, x, n, r->size);
         } else {
             // Keep dedicated storage alive until its untouched ranges have been copied.
-            Store *replacement = store(r->size, r->own);
+            Store *replacement = renew(r);
             if (!replacement) return;
             dst = bytes(replacement);
             if (old) preserve_ranges(dst, old, x, n, r->size);

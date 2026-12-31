@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/35f0874a-a60e-46cd-8766-5f780bc30b85
   [which Macs have been tested](docs/USER-GUIDE.md#which-macs-have-been-tested).
 - An installer disc image (ISO) of the system you want. None is included, and Windows needs a license of your own.
 
-Essplode is a beta. If something goes wrong, **Help → Report a Problem…** in the app starts an email to us.
+Essplode is a beta. If something goes wrong, [file an issue on GitHub](https://github.com/essplodeapp/essplode/issues) or [email us](mailto:hello@essplode.app).
 
 ## What doesn't work yet
 

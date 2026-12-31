@@ -127,7 +127,7 @@ enum {
                       // ClearType's coverage (4 bytes a pixel) is at ((y + offset y) * pitch + (x + offset x) * 4) in the alpha surface's memory
     SFC_COUNT
 };
-enum { SFU_DISCARD = 1, SFU_NOOVERWRITE = 2 };
+enum { SFU_DISCARD = 1, SFU_NOOVERWRITE = 2, SFU_FRESH = 4 }; // FRESH, with DISCARD: all that the program wrote follows, the rest need not be kept
 enum { SFV_SRV, SFV_RTV, SFV_DSV, SFV_UAV };
 #define SF_ALIGN_PITCH(x) (((x) + 15) & ~15u)
 

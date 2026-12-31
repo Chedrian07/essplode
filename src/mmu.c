@@ -93,7 +93,7 @@ void mmu_reset(CPU *c) {
         r[384] = (c->eng_ipa + E_TTB + 4096) | 3; // physical memory
     }
     for (int s = 0; s <= SLOTS; s++)
-        rec_clear(RECS(s));
+        rec_clear(RECS(s)), REGS(s)->n = REGS(s)->full = 0;
     c->ntlbi = ~0ull;
     c->slots[0].pcid = pcid;
     c->slots[0].cr3 = c->cr3;

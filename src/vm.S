@@ -349,7 +349,8 @@ user:   and x24, x16, #~0xfff
         orr x17, x17, #0x3c0
         msr spsr_el1, x17
         eor x17, x16, x25
-        and x19, x17, #0x1ffff
+        eor x19, x17, x17, lsr #17     // JC_IX
+        and x19, x19, #0x1ffff
         add x19, x28, x19, lsl #4
         ldp x20, x21, [x19]
         eor x20, x20, x17
@@ -799,7 +800,8 @@ _vm_jump:
         tbz x16, #63, 1f
         tbnz x25, #48, 1f
         mov x17, x16            // CPL 0 in the upper half: the same in every address space
-1:      and x19, x17, #0x1ffff
+1:      eor x19, x17, x17, lsr #17     // JC_IX
+        and x19, x19, #0x1ffff
         add x19, x28, x19, lsl #4
         ldp x20, x21, [x19]
         eor x20, x20, x17

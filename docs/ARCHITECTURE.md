@@ -173,12 +173,15 @@ free-list reuse through `pool_free`) and writes the stage-1 entry with `A_LEAF`/
 when a block was split) and returns `eret` to the same instruction. A `#PF` that can
 be delivered without leaving the VM returns `2` from `vm_fault()`, and `sync` in
 `vm.S` enters the guest handler at EL1 using the saved frame. On a CR3 write,
-`space_switch()` switches slots: each address space keeps a `Recs` list of translated
-pages and their last PTE/attributes. `rec_check()` rewalks only the recorded pages and
-drops entries whose PTE changed, returning whether code moved; unchanged records stay
-in the mirror, so a CR3 write costs roughly the number of recorded pages (hundreds to
-a thousand), not a full flush. If the record table is full or slots run out it falls
-back to `mmu_reset()` (flush everything on this core). `mmu_invlpg()` clears one leaf
+`space_switch()` switches slots: each address space keeps a `Regs` list
+of the 2 MiB regions in which it has translations. `reg_check()` compares the mirror's
+own leaf entries there with the guest's entries, in groups of 8 pages, and clears those
+that the guest's tables no longer give; there is no limit on pages, but an address space
+with more than 256 MiB in use starts again, because checking would take longer than
+entering its pages anew. Pages that code came from also have a record with their last PTE
+and attributes in `Recs`: `rec_check()` returns whether code moved. If the upper half's
+lists are full or the ASIDs run out it falls back to `mmu_reset()` (flush everything on
+this core). `tests/check_mirror.c` checks all this with random tables. `mmu_invlpg()` clears one leaf
 and queues up to 32 `tlbi` VA operands (else full flush); `INVPCID` drops the matching
 slot/PCID state.
 

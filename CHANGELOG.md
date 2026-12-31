@@ -2,6 +2,13 @@
 
 What changed in Essplode, newest first. It was called Cumpute until 1.0 Public Beta.
 
+## 1.0 Public Beta 6
+
+- Essplode looks for a new version each time you open it, not just once a day.
+- Windows programs and games that use a lot of memory need less of your Mac's processor: about 15% less for each picture in Slots & Daggers.
+- Programs start much faster while Windows checks them for viruses: a game started through Steam is there after about 25 seconds instead of about two minutes.
+- 3D games that refill big buffers for every picture need less of your Mac's processor: about 17% less again in Slots & Daggers. Install the guest tools again to get the new 3D driver.
+
 ## 1.0 Public Beta 5
 
 - Windows no longer crashes or stops during setup on a Mac with an M3 Max. Thanks to chinyaev, who found the cause and fixed it.

@@ -37,10 +37,15 @@
 #define VPN_IX(va) (((va) >> 12 ^ (va) >> 32) & 0xfffff)
 #define E_JC 0x200000             // jump cache, 131072 entries of 16 bytes: its own 2 MiB, which CPL 3 code can read
 #define JC_MASK 0x1ffffu
+/* A tag's place in the jump cache. Functions start at multiples of 16, so the low bits need some from further up; those
+ * are the same in all of a page, whose entries therefore lie in one aligned run of 4096. */
+#define JC_SHIFT 17
+#define JC_IX(tag) ((u32)((tag) ^ (tag) >> JC_SHIFT) & JC_MASK)
 #define E_REC 0x400000            // what the mirror was made from: a Recs for each slot and one for the upper half
-#define E_POOL 0x700000           // table pool
+#define E_REG 0x700000            // the mirror's regions: a Regs for each slot and one for the upper half
+#define E_POOL 0xa00000           // table pool
 #define SLOTS 32
-#define E_SIZE 0x2000000          // 32 MiB per core
+#define E_SIZE 0x4000000          // 64 MiB per core
 #define RS_SIZE 0x10000
 _Static_assert(!(AREA_SIZE & 0x1fffff), "each runtime must start on an L2 block");
 _Static_assert(!(SH_SIZE & 0x3fffffff) && SH_SIZE <= (1ull << 32) && S_END == SH_SIZE && S_KL_LOCK + 4096 <= S_VPN && S_KL >= S_LNK, "shared cache layout");
@@ -87,8 +92,8 @@ typedef struct {
     u64 pte;   // the last entry, as it is now
     u32 perm;  // bit 0: all levels allow writes, 1: CPL 3, 2: one forbids execution; level << 3
 } Walk;
-/* Every translation in use that is not global, with the guest's entry it came from: on a CR3 write the host compares
- * them with the guest's tables, and drops only those that changed. */
+/* Every page that code came from and that is not global, with the guest's entry it had: on a CR3 write the host compares
+ * them with the guest's tables. Data needs no record: reg_check() compares the mirror itself. */
 _Static_assert(sizeof((CPU *)0)->low0 == SLOTS, "a flag for each slot");
 enum { NREC = 4096, NRECIX = 8192, REC_CODE = 1 << 5, REC_DEAD = 1 << 6,
        REC_BIG = 3 << 3 }; // part of a 2 MiB or 1 GiB page (Walk.perm)
@@ -102,6 +107,23 @@ typedef struct {
     u8 pad[0x15000 - NREC * 16 - NRECIX * 2 - 16];
 } Recs;
 #define RECS(k) ((Recs *)((u8 *)c + E_REC) + (k))
+_Static_assert(E_REC + (SLOTS + 1) * sizeof(Recs) <= E_REG, "the records end before the regions");
+/* The 2 MiB regions in which the mirror has translations that are not global. */
+enum { NREG = 4096, NLINES = 8192 }; // more groups than NLINES (256 MiB) take longer to check at a switch than to enter again
+typedef struct {
+    u64 lines[NREG]; // which of its 64 groups of 8 pages may hold some
+    u32 va[NREG];    // va >> 21, 27 bits
+    u32 at[NREG];    // the engine offset of the region's level 2 entry
+    u32 n, full;
+    u8 pad[4096 - 8];
+} Regs;
+#define REGS(k) ((Regs *)((u8 *)c + E_REG) + (k))
+_Static_assert(E_REG + (SLOTS + 1) * sizeof(Regs) <= E_POOL, "the regions end before the table pool");
+/* A table descriptor's ignored bits hold its region's number: 11:2 and 53:52, and bit 54 says that there is one. */
+#define TD_HAS (1ull << 54)
+#define TD_NUM(k) (((u64)(k) & 1023) << 2 | (u64)((k) >> 10) << 52 | TD_HAS)
+#define TD_BITS TD_NUM(NREG - 1)
+#define TD_GET(e) ((u32)((e) >> 2 & 1023) | (u32)((e) >> 52 & 3) << 10)
 
 static inline __attribute__((always_inline)) int canonical(u64 va) {
     return ((s64)(va << 16) >> 16) == (s64)va;
@@ -205,7 +227,10 @@ static inline __attribute__((always_inline)) void rec_add(CPU *c, u64 va, const 
             if (r->key & REC_CODE && ((r->pte ^ w->pte) & ~(PTE_A | PTE_D) || (r->key ^ w->perm) & 31))
                 q->stale = 1; // code from the old page may still run until the next flush
             code |= r->key & REC_CODE;
-        }
+        } else if (!code)
+            return;
+    } else if (!code) {
+        return;
     } else {
         if (q->n == NREC) {
             q->full = 1;
@@ -246,6 +271,23 @@ static inline __attribute__((always_inline)) void unmap_first(u64 *e) {
     __asm__ volatile("dsb nshst\n tlbi vmalle1\n dsb nsh\n isb" ::: "memory");
 #endif
 }
+/* The region of a translation that is not global, whose level 2 entry is e; NREG: no room, the mirror starts again at the next switch. */
+static inline __attribute__((always_inline)) u32 reg_of(CPU *c, u64 va, u64 *e) {
+    Regs *q = REGS(va >> 63 ? SLOTS : c->slot);
+    u32 v = va << 16 >> 37, k = 0;
+    if (q->full)
+        return NREG;
+    while (k < q->n && q->va[k] != v)
+        k++;
+    if (k == q->n) {
+        if (k == NREG) {
+            q->full = 1;
+            return NREG;
+        }
+        q->n++, q->va[k] = v, q->at[k] = (u8 *)e - (u8 *)c, q->lines[k] = 0;
+    }
+    return k;
+}
 /* Enters a translation. 1: an older entry was replaced (the TLB may hold it), 0: none was, -1: no table left. */
 static inline __attribute__((always_inline)) int mirror_map(CPU *c, u64 va, const Walk *w) {
     u64 *t = TAB(c->root[va >> 63]), *e;
@@ -264,6 +306,8 @@ static inline __attribute__((always_inline)) int mirror_map(CPU *c, u64 va, cons
             s[0] = c->pool_free, c->pool_free = (u8 *)s - (u8 *)c;
         }
         *(volatile u64 *)e = (w->pa & ~0x1fffffull) | at | 1;
+        if (!g)
+            reg_of(c, va, e);
         return (old & 3) == 1;
     }
     int split = (*e & 3) == 1;
@@ -271,6 +315,15 @@ static inline __attribute__((always_inline)) int mirror_map(CPU *c, u64 va, cons
         unmap_first(e);
     if (!(t = tab_next(c, e, 1)))
         return -1;
+    if (!g) {
+        if (!(*e & TD_HAS)) {
+            u32 k = reg_of(c, va, e);
+            if (k < NREG)
+                *(volatile u64 *)e |= TD_NUM(k);
+        }
+        if (*e & TD_HAS)
+            REGS(va >> 63 ? SLOTS : c->slot)->lines[TD_GET(*e)] |= 1ull << (va >> 15 & 63);
+    }
     e = t + (va >> 12 & 511);
     u64 old = *e;
     *(volatile u64 *)e = (w->pa & ~0xfffull) | at | 3;

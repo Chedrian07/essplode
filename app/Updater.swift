@@ -26,6 +26,7 @@ final class Updater: NSObject, SPUUpdaterDelegate {
 #else
         controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
         updater = controller?.updater
+        updater?.checkForUpdatesInBackground() // each time the app opens; by itself Sparkle looks once a day
 #endif
     }
 

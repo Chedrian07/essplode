@@ -9,7 +9,12 @@
 #define TRACE(n) ((void)0)
 #endif
 
-enum { DMA = 256 << 10, REFS = 1024, LOCAL = 1, APERTURE = 2, SCREEN = 3 };
+#ifdef SF_WIN7 // each is one contiguous piece of memory, which a small or 32-bit machine runs out of
+enum { DMA = 256 << 10 };
+#else
+enum { DMA = 1 << 20 }; // games fill megabytes of buffers each frame
+#endif
+enum { REFS = 1024, LOCAL = 1, APERTURE = 2, SCREEN = 3 };
 typedef struct { SfAlloc a; } KAlloc;
 #ifdef SF_WIN7 // without MultiEngineAware there is no create_context: rendering is handed the device, so it starts like a KContext
 typedef struct { Dev *d; ULONG num; HANDLE rt; } KDevice;

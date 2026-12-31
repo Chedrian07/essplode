@@ -376,6 +376,12 @@ dmg: build/superfast build/edk2-x86_64-code-cumpute.fd
 build/resume.x86: guest/resume.c guest/guest.h | build
 	$(GCC) -O2 -w guest/resume.c -o $@
 
+test: check_mirror
+.PHONY: check_mirror
+build/check_mirror: tests/check_mirror.c build/mmu.o src/mmu.h src/space.h src/cpu.h
+	$(CC) $(CFLAGS) tests/check_mirror.c build/mmu.o -o $@
+check_mirror: build/check_mirror
+	build/check_mirror
 test: check_paging32
 .PHONY: check_paging32
 build/check_paging32: tests/check_paging32.c build/mmu.o src/mmu.h src/cpu.h

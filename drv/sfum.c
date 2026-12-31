@@ -42,7 +42,7 @@ typedef struct {
     int opened;
     sf32 mapflags;
     unsigned char *mem, *sent; // a dynamic one: what the program writes to, and what the Mac has
-    PVOID *ww;                 // a big dynamic buffer: Windows tells which pages were written (write watch), room for all
+    PVOID *ww;                 // a big dynamic buffer: Windows tells which pages were written (write watch), room for all; it has no `sent`
     sf64 size;
 } Res;
 struct View { sf32 id; Res *r; };
@@ -296,14 +296,18 @@ static sf32 bits(float f) {
 /* ---- contents ---- */
 static void send_buffer(Dev *v, Res *r, sf32 at, sf32 n, const void *data, sf32 flags) {
     while (n) {
-        sf32 k = n > CHUNK ? CHUNK : n, w = 12 + (k + 3) / 4;
+        // As much as the batch still holds: when a buffer starts over, the Mac copies what the first piece does not cover.
+        sf32 left = v->pos + 12 < v->max ? (v->max - v->pos - 12) * 4 : 0;
+        if (left < n && left < CHUNK)
+            left = v->max > 12 + CHUNK / 4 ? (v->max - 12) * 4 : CHUNK;
+        sf32 k = n > left ? left & ~255u : n, w = 12 + (k + 3) / 4;
         room(v, w, 1);
         use(v, r, 1);
         sf32 *p = cmd(v, SFC_UPDATE, w);
         p[0] = r->id, p[1] = 0, p[2] = flags, p[3] = at, p[4] = p[5] = 0, p[6] = k, p[7] = p[8] = 1, p[9] = p[10] = k;
         memcpy(p + 11, data, k);
         at += k, n -= k, data = (const char *)data + k;
-        flags &= ~SFU_DISCARD;
+        flags &= ~(SFU_DISCARD | SFU_FRESH);
     }
 }
 static void send_texture(Dev *v, Res *r, sf32 sub, sf32 x, sf32 y, sf32 z, sf32 w, sf32 h, sf32 d, const void *data, sf32 pitch, sf32 slice) {
@@ -358,19 +362,23 @@ static void free_mem(Res *r) {
 static void send_changes(Dev *v, Res *r, sf32 sub, sf32 flags) { // of a dynamic resource
     if (r->d.dim == 1) {
         sf32 n = (sf32)r->size;
-        if (!r->sent) {
-            send_buffer(v, r, 0, n, r->mem, flags & ~SFU_NOOVERWRITE);
-            return;
-        }
         ULONG_PTR cnt = (ULONG_PTR)(r->size / 4096 + 2);
         ULONG g = 4096;
-        if (r->ww && !GetWriteWatch(WRITE_WATCH_FLAG_RESET, r->mem, (SIZE_T)r->size, r->ww, &cnt, &g)) { // only the pages written
+        if (r->ww && !GetWriteWatch(WRITE_WATCH_FLAG_RESET, r->mem, (SIZE_T)r->size, r->ww, &cnt, &g)) {
+            if (flags & SFU_DISCARD)
+                flags |= SFU_FRESH;
+            // Only the pages written, whole and uncompared: games fill megabytes each frame, and another copy to compare with costs more.
             for (ULONG_PTR k = 0; k < cnt;) {
                 UINT_PTR a = (UINT_PTR)r->ww[k] - (UINT_PTR)r->mem, b = a + g;
                 while (++k < cnt && (UINT_PTR)r->ww[k] - (UINT_PTR)r->mem == b)
                     b += g;
-                scan(v, r, (sf32)a, b < n ? (sf32)b : n, &flags);
+                send_buffer(v, r, (sf32)a, (b < n ? (sf32)b : n) - (sf32)a, r->mem + a, flags);
+                flags &= ~(SFU_DISCARD | SFU_FRESH);
             }
+            return;
+        }
+        if (!r->sent) {
+            send_buffer(v, r, 0, n, r->mem, flags & ~SFU_NOOVERWRITE);
             return;
         }
         scan(v, r, 0, n, &flags);
@@ -485,7 +493,7 @@ static void APIENTRY create_resource(D3D10DDI_HDEVICE h, const D3D11DDIARG_CREAT
             fail(v, E_OUTOFMEMORY);
             return;
         }
-        if (d->dim != 1 || r->size > 2048)
+        if (!r->ww && (d->dim != 1 || r->size > 2048))
             r->sent = get((size_t)r->size + 264); // optional, upload everything without it
     }
     early("sfum: create resource bind %x primary %x", a->BindFlags, a->pPrimaryDesc ? 1 | a->pPrimaryDesc->Flags << 4 : 0);
@@ -503,6 +511,8 @@ static void APIENTRY create_resource(D3D10DDI_HDEVICE h, const D3D11DDIARG_CREAT
         send_buffer(v, r, 0, d->width, a->pInitialDataUP[0].pSysMem, 0);
         if (r->mem)
             memcpy(r->mem, a->pInitialDataUP[0].pSysMem, d->width);
+        if (r->ww)
+            ResetWriteWatch(r->mem, (SIZE_T)r->size); // the Mac has these
         if (r->sent)
             memcpy(r->sent, r->mem, d->width);
         return;
