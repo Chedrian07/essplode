@@ -23,6 +23,10 @@ software, so it runs the ordinary PC versions of these systems and their program
 - **Suspend and snapshots:** close a machine and carry on later where you were, or go back to an earlier state
   (Windows XP x64 cannot be suspended).
 
+A minute of Windows 11, Windows Vista and Haiku running in Essplode:
+
+https://github.com/user-attachments/assets/35f0874a-a60e-46cd-8766-5f780bc30b85
+
 ## What you need
 
 - A Mac with Apple silicon and macOS 27.2 or later. Not every model has been tried:
