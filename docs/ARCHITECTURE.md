@@ -640,7 +640,8 @@ the icon from `app/AppIcon.icon` (Xcode 26 or later; otherwise `app/icon.png`), 
 bundles the firmware, `build/driver.iso` and the files new machines are made from (`Contents/Resources/setup`,
 found through `Paths.setupFiles`) into `Contents/Resources`. `Models.swift`
 defines `MachineSettings` (Codable with tolerant old-key aliases and `normalized()`
-clamping cores to the host's performance cores/8, memory to 2 GiB–3/4 RAM, refresh
+clamping cores to the host's performance cores/8 or, with the per-machine experimental
+opt-in, physical cores/8, memory to 2 GiB–3/4 RAM, refresh
 1–360 Hz, trim share/CD/image paths; the seven settings add port forwards, a second
 CD and extra disks, Retina/full-screen/screen, clipboard/drop toggles and a `shares`
 list (a legacy single `share` still loads), keyboard/release modes, CPU limit with

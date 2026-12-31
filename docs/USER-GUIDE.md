@@ -325,6 +325,13 @@ other settings apply when the machine is off.
 - **Cores** (1 up to your Mac's performance cores, at most 8) — default 4 (6
   for new Windows 10 and 11 machines on Macs with at least 8 performance
   cores).
+  **Allow more cores (experimental)** is off by default. It allows up to the
+  number of physical host cores, capped at 8 vCPUs. The recommendation remains
+  the performance-core count; the emulator's 8-bit ASID mapping limits it to
+  eight vCPUs. Additional cores can improve parallel workloads, but may increase
+  power use, heat and contention. Unchecking the option returns the selection
+  to the recommended range. The setting is per machine and can only be changed
+  when it is stopped (not suspended).
 - **Memory** (2 GB up to three quarters of your Mac's RAM, at most 32 GB) —
   default 8 GB (4 GB for Windows XP x64).
 - **Use less memory** — off by default. Keeps less translated code in memory
