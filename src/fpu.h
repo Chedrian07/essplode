@@ -965,18 +965,23 @@ static void x87(CPU *c, const Insn *i) {
     }
     f_es(c);
 }
-/* FXSAVE's first 160 bytes. */
-static void f_fxsave(CPU *c, u8 *a) {
+/* The x87 fields in the first 160 bytes of FXSAVE and XSAVE. Only REX.W selects 64-bit offsets.
+ * In the other format the selector and reserved bytes are zero on save and ignored on restore. */
+static void f_fxsave(CPU *c, u8 *a, u64 ptrmask) {
+    u64 ip = c->fip & ptrmask, dp = c->fdp & ptrmask;
+    memset(a, 0, 160);
     memcpy(a, &c->fcw, 2), memcpy(a + 2, &c->fsw, 2);
     a[4] = c->ftw;
-    memcpy(a + 8, &c->fip, 8), memcpy(a + 16, &c->fdp, 8);
+    memcpy(a + 8, &ip, 8), memcpy(a + 16, &dp, 8);
     for (int k = 0; k < 8; k++)
         memcpy(a + 32 + k * 16, &ST(k), 10);
 }
-static void f_fxrstor(CPU *c, const u8 *a) {
+static void f_fxrstor(CPU *c, const u8 *a, u64 ptrmask) {
+    u64 ip, dp;
     memcpy(&c->fcw, a, 2), memcpy(&c->fsw, a + 2, 2);
     c->ftw = a[4];
-    memcpy(&c->fip, a + 8, 8), memcpy(&c->fdp, a + 16, 8);
+    memcpy(&ip, a + 8, 8), memcpy(&dp, a + 16, 8);
+    c->fip = ip & ptrmask, c->fdp = dp & ptrmask;
     for (int k = 0; k < 8; k++)
         memcpy(&ST(k), a + 32 + k * 16, 10);
 }
