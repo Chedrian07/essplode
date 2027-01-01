@@ -9,7 +9,7 @@ software, so it runs the ordinary PC versions of these systems and their program
 [User guide](docs/USER-GUIDE.md) ·
 [What runs](docs/COMPAT.md) · [Changelog](CHANGELOG.md)
 
-<p align="center"><img src="https://essplode.app/img/app-main.webp" width="820" alt="The Essplode window: a list of machines, and Windows 11 appearing behind a pane of frosted glass that is breaking"></p>
+<p align="center"><img src="https://essplode.app/img/app-main.webp?v=ab31ae82" width="820" alt="The Essplode window: a list of machines, and Windows 11 appearing behind a pane of frosted glass that is breaking"></p>
 
 ## What it does
 
