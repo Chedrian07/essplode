@@ -1397,22 +1397,30 @@ static void sys(CPU *c, const Insn *i, u64 *next) {
             return;
         }
         if (g < 2) { // fxsave, fxrstor
-            u8 a[512] = {0};
+            if (c->cr0 & 12)
+                trap(c, V_NM, -1);
             u64 va = ea(c, i);
             if (va & 15)
                 GP0;
+            int n = c->mode == 8 ? 256 : 128;
+            u8 a[416];
             if (!g) {
                 u32 m = 0xffff;
+                memset(a, 0, 160);
                 f_fxsave(c, a);
                 memcpy(a + 24, &c->mxcsr, 4);
                 memcpy(a + 28, &m, 4);
-                memcpy(a + 160, c->x, 256);
-                mem(c, va, a, 416, 1, USER); // the rest stays as it was (see vm_fx)
+                memcpy(a + 160, c->x, n);
+                mem(c, va, a, 160 + n, 1, USER); // the rest stays as it was (see vm_fx)
             } else {
-                mem(c, va, a, 512, 0, USER);
+                u32 mx;
+                mem(c, va, a, 160 + n, 0, USER);
+                memcpy(&mx, a + 24, 4);
+                if (mx >> 16)
+                    GP0;
                 f_fxrstor(c, a);
-                memcpy(&c->mxcsr, a + 24, 4);
-                memcpy(c->x, a + 160, 256);
+                c->mxcsr = mx;
+                memcpy(c->x, a + 160, n);
             }
             return;
         }
