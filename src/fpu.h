@@ -526,6 +526,22 @@ F_FN void f_setcc(CPU *c, int r) {
     c->fsw = (c->fsw & ~(FC0 | FC1 | FC2 | FC3)) | f;
 }
 F_FN void f_es(CPU *c) { c->fsw = (c->fsw & ~0x8080) | (c->fsw & ~c->fcw & 63 ? 0x8080 : 0); }
+// Waiting for a pending exception and recording the instruction's pointers are separate effects.
+enum { F_WAIT = 1, F_IP = 2, F_DP = 4 };
+F_FN int f_actions(int o, int g, int r, int mem) {
+    if (mem) {
+        if (o == 1 && (g == 4 || g == 5)) // FLDENV, FLDCW
+            return F_WAIT;
+        if (((o == 1 || o == 5) && g >= 6) || (o == 5 && g == 4)) // FNSTENV, FNSTCW, FNSAVE, FNSTSW, FRSTOR
+            return 0;
+    } else {
+        if ((o == 3 || o == 7) && g == 4) // FNCLEX, FNINIT, legacy controls, FNSTSW AX
+            return 0;
+        if (o == 1 && g == 2) // only D9 D0 is FNOP
+            return r ? 0 : F_WAIT | F_IP;
+    }
+    return F_WAIT | F_IP | F_DP;
+}
 #ifndef VM_X87
 static void f_comi(CPU *c, int r) {
     c->fsw &= ~FC1;
@@ -790,14 +806,16 @@ static void x87_trans(CPU *c, int g, int r) {
 
 static void x87(CPU *c, const Insn *i) {
     int o = i->opc & 7, g = i->reg & 7, r = i->rm & 7;
-    u64 a = i->mem ? ea(c, i) : 0;
     if (c->cr0 & 12)
         trap(c, V_NM, -1);
-    int ctl = i->mem ? (o == 1 && g >= 4) || (o == 5 && (g == 4 || g >= 6)) : (o == 3 && g == 4) || (o == 7 && g == 4) || (o == 1 && g == 2);
-    if (!ctl && c->fsw & FES && c->cr0 & 32)
+    int actions = f_actions(o, g, r, i->mem);
+    if (actions & F_WAIT && c->fsw & FES && c->cr0 & 32)
         trap(c, 16, -1);
-    if (!ctl)
-        c->fip = c->rip, c->fdp = a;
+    u64 a = i->mem ? ea(c, i) : 0;
+    if (actions & F_IP)
+        c->fip = c->rip;
+    if (actions & F_DP)
+        c->fdp = a;
     F80 v;
     if (i->mem) {
         x87_mem(c, i, o, g, a);
