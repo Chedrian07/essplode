@@ -2434,6 +2434,7 @@ static int check_fxsave(CPU *c) {
     // Nonzero mx: restore only. The second page of SPLIT is missing, even when MXCSR is invalid.
     static const struct { int mode, at, vec, cr0, lock; u32 mx; } cases[] = {
         {8, 0xa100}, {4, 0xa100}, {2, 0xa100},
+        {4, 0x10000 - 288}, {8, 0x10000 - 416}, // unused slots on the next, unmapped page
         {8, 0xa100, V_NM, TS}, {8, 0xa100, V_NM, EM}, {8, 0xa108, V_NM, TS | EM},
         {8, SPLIT, V_NM, TS}, {8, 0xa108, V_GP}, {8, SPLIT, V_PF}, {8, SUP, V_PF},
         {8, 0xa100, V_UD, 0, 1}, {8, 0xa108, V_UD, TS, 1},
@@ -2447,7 +2448,7 @@ static int check_fxsave(CPU *c) {
     mmu_reset(c);
     for (u32 k = 0; k < sizeof cases / sizeof *cases; k++) {
         int mode = cases[k].mode, at = cases[k].at, vec = cases[k].vec;
-        int n = at == SPLIT ? 256 : 512, nx = mode == 8 ? 256 : 128;
+        int n = at > 0xfe00 ? 0x10000 - at : 512, nx = mode == 8 ? 256 : 128;
         u8 *buf = dpage(c, at >> 12) + (at & 4095);
         u32 mx = cases[k].mx ? cases[k].mx : 0x1f80;
         for (int op = !!cases[k].mx; op <= 1; op++) {
@@ -2507,12 +2508,14 @@ static int check_fxsave(CPU *c) {
                 if (vec || op)
                     ok &= !memcmp(in.mem, got.mem, n);
                 else // XP x64 uses the last 96 bytes; outside 64-bit mode even the XMM8..15 slots stay untouched.
-                    ok &= !memcmp(buf + 160, in.x, nx) && !memcmp(buf + 160 + nx, in.mem + 160 + nx, 352 - nx) &&
+                    ok &= !memcmp(buf + 160, in.x, nx) && !memcmp(buf + 160 + nx, in.mem + 160 + nx, n - 160 - nx) &&
+                          *(u64 *)(buf + 8) == (u32)in.fip && *(u64 *)(buf + 16) == (u32)in.fdp &&
                           *(u32 *)(buf + 24) == in.mxcsr && *(u32 *)(buf + 28) == 0xffff;
                 if (!vec && op)
-                    ok &= got.mxcsr == mx && !memcmp(got.x, buf + 160, nx) &&
+                    ok &= got.fip == *(u32 *)(buf + 8) && got.fdp == *(u32 *)(buf + 16) &&
+                          got.mxcsr == mx && !memcmp(got.x, buf + 160, nx) &&
                           (mode == 8 || !memcmp(got.x + 8, in.x + 8, 128));
-                if ((pass & 1) && !vec && mode == 8 && mx == in.mxcsr)
+                if ((pass & 1) && !vec && mode == 8 && n == 512 && mx == in.mxcsr)
                     ok &= c->ninterp - before == (u64)user; // only the CPL 3 HLT
                 if (!ok)
                     printf("%s fx%s %u mode %d cpl%d: want vector %d, exc %llu rip %llx frame %llx/%llx cr2 %llx mxcsr %x interpreted %llu\n",
@@ -2523,6 +2526,72 @@ static int check_fxsave(CPU *c) {
         }
     }
     printf("FXSAVE/FXRSTOR modes and faults: %d runs, %d mismatches\n", count, bad);
+    jit_reset_user(c);
+    return bad;
+}
+// Test both formats through the VM helpers. A restore reads a read-only page, then MOVUPS must see
+// the restored SIMD registers immediately, before a VM exit can spill the old values over them.
+static int check_state_formats(CPU *c) {
+    static const u8 prefixes[] = {0, 0x40, 0x48};
+    static const struct { u8 g, mask, init; } ops[] = {
+        {0}, {1}, {4, 3}, {5, 3}, {6, 3}, {5, 2}, {6, 1, 1}, {5, 1, 1}
+    };
+    int bad = 0, count = 0, was = interp_avx;
+    fp_tables(c);
+    interp_avx = 1, c->cr4 |= 1 << 18, c->xcr0 = 7;
+    ((u64 *)c->ram)[1536 + 6] &= ~2ull;
+    mmu_reset(c);
+    for (u32 k = 0; k < sizeof ops / sizeof *ops; k++) {
+        int g = ops[k].g, restore = g == 1 || g == 5, init = ops[k].init, page = restore ? 6 : 7;
+        u8 *a = dpage(c, page), *out = dpage(c, 4);
+        for (u32 j = 0; j < sizeof prefixes; j++) {
+            u8 rex = prefixes[j], code[] = {rex, 0x0f, 0xae, g << 3 | 3, 0x0f, 0x11, 0x1e, 0x44, 0x0f, 0x11, 0x7e, 16, 0xf4};
+            u64 mask = rex == 0x48 ? ~0ull : 0xffffffff;
+            int off = 0x19400 + k * 64 + j * 16, len = sizeof code - !rex;
+            ram_write(c, 0x400000 + off, code + !rex, len);
+            for (int user = 0; user <= (g < 2); user++) { // direct and SVC #5; XSAVE helpers are CPL 0 only
+                u64 ip = 0x123489abcdefull, dp = 0x5678fedcba98ull, rip = CODE_VA + off;
+                fp_start(c, user, rip);
+                c->r[RBX] = DATA_VA + page * 4096, c->r[RSI] = DATA_VA + 0x4000;
+                c->r[RAX] = ops[k].mask;
+                c->fcw = 0x37f, c->fsw = c->ftw = 0, c->mxcsr = 0x1f80;
+                memset(c->st, 0, sizeof c->st);
+                c->fip = init && !restore ? 0 : ip, c->fdp = init && !restore ? 0 : dp;
+                memset(c->x, 0x11, sizeof c->x), memset(c->yh, 0x22, sizeof c->yh);
+                memset(out, 0, 32);
+                memset(a, 0xa5, 832), memset(a + 512, 0, 64);
+                a[512] = init && restore ? 0 : 3;
+                if (restore) {
+                    *(u16 *)a = 0x77f, *(u16 *)(a + 2) = 3 << 11, a[4] = 0x5a;
+                    *(u64 *)(a + 8) = dp, *(u64 *)(a + 16) = ip, *(u32 *)(a + 24) = c->mxcsr;
+                    memset(a + 208, 0x33, 16), memset(a + 400, 0xff, 16);
+                }
+                u8 image[832];
+                memcpy(image, a, sizeof image);
+                u64 before = c->ninterp;
+                jit_run(c);
+                int ok = c->halted == 1 && !c->nexc && c->rip == rip + len && c->ninterp - before == (u64)user;
+                if (restore) {
+                    int x87 = g == 1 || (ops[k].mask & 1);
+                    ok &= c->fip == (!x87 ? ip : init ? 0 : dp & mask) && c->fdp == (!x87 ? dp : init ? 0 : ip & mask) &&
+                          c->fcw == (x87 && !init ? 0x77f : 0x37f) && !memcmp(a, image, sizeof image);
+                } else if (init)
+                    ok &= a[512] == 2 && !memcmp(a, image, 512); // XSAVEOPT omits initial x87
+                else
+                    ok &= *(u64 *)(a + 8) == (ip & mask) && *(u64 *)(a + 16) == (dp & mask) &&
+                          !memcmp(a + 416, image + 416, 96) && (g == 0 || a[512] == 3);
+                for (int i = 0; i < 16; i++)
+                    ok &= out[i] == (restore && !init ? 0x33 : 0x11) && out[16 + i] == (restore && !init ? 0xff : 0x11);
+                if (!ok)
+                    printf("state /%d rex %x cpl%d mask %d init %d: ip/dp %llx/%llx image %llx/%llx bv %x xmm3/15 %x/%x interpreted %llu\n",
+                           g, rex, user * 3, ops[k].mask, init, c->fip, c->fdp, *(u64 *)(a + 8), *(u64 *)(a + 16), a[512],
+                           out[0], out[16], c->ninterp - before), bad++;
+                count++;
+            }
+        }
+    }
+    printf("FXSAVE and XSAVE formats in the VM: %d runs, %d mismatches\n", count, bad);
+    interp_avx = was;
     jit_reset_user(c);
     return bad;
 }
@@ -3721,6 +3790,7 @@ int main(int argc, char **argv) {
         bad += check_scas(c);
         bad += check_popf(c);
         bad += check_fxsave(c);
+        bad += check_state_formats(c);
         bad += check_lazy_fpu(c);
         extern int jit_check_protect(void);
         bad += jit_check_protect();
