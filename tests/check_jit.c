@@ -2201,8 +2201,8 @@ static int check_popf(CPU *c) { // POPFQ at CPL 3 and 0 against the interpreter:
     return bad;
 }
 typedef struct {
-    u64 r[16], fl, rip, nexc, fip, fdp, fsbase, gsbase;
-    Xmm x[16];
+    u64 r[16], fl, rip, nexc, cr2, fip, fdp, fsbase, gsbase;
+    Xmm x[16], yh[16];
     F80 st[8];
     Seg seg[6];
     u16 fcw, fsw;
@@ -2418,99 +2418,111 @@ static int check_xsave(CPU *c, u64 seed) {
     c->fip = c->fdp = 0;
     return bad;
 }
+static void fx_state(CPU *c, FxState *s, const u8 *buf, int n) {
+    memset(s, 0, sizeof *s);
+    s->fl = get_rflags(c), s->rip = c->rip, s->nexc = c->nexc, s->cr2 = c->cr2;
+    s->fip = c->fip, s->fdp = c->fdp, s->fsbase = c->fsbase, s->gsbase = c->gsbase;
+    s->fcw = c->fcw, s->fsw = c->fsw, s->ftw = c->ftw, s->mxcsr = c->mxcsr;
+    s->cpl = c->cpl, s->mode = c->mode, s->halted = c->halted;
+    memcpy(s->r, c->r, sizeof s->r), memcpy(s->seg, c->seg, sizeof s->seg);
+    memcpy(s->x, c->x, sizeof s->x), memcpy(s->yh, c->yh, sizeof s->yh), memcpy(s->st, c->st, sizeof s->st);
+    memcpy(s->frame, dpage(c, 8) + 2048 - 48, 48);
+    memcpy(s->mem, buf, n);
+}
 static int check_fxsave(CPU *c) {
-    int bad = 0;
-    us = 4, hlt_user = 1;
-    tables(c);
+    enum { TS = 8, EM = 4, SUP = 0xb100, SPLIT = 0xff00 };
+    // Nonzero mx: restore only. The second page of SPLIT is missing, even when MXCSR is invalid.
+    static const struct { int mode, at, vec, cr0, lock; u32 mx; } cases[] = {
+        {8, 0xa100}, {4, 0xa100}, {2, 0xa100},
+        {8, 0xa100, V_NM, TS}, {8, 0xa100, V_NM, EM}, {8, 0xa108, V_NM, TS | EM},
+        {8, SPLIT, V_NM, TS}, {8, 0xa108, V_GP}, {8, SPLIT, V_PF}, {8, SUP, V_PF},
+        {8, 0xa100, V_UD, 0, 1}, {8, 0xa108, V_UD, TS, 1},
+        {8, 0xa100, 0, 0, 0, 0x1fc0}, {8, 0xa100, 0, 0, 0, 0xffff},
+        {8, 0xa100, V_GP, 0, 0, 0x11f80}, {8, 0xa100, V_GP, 0, 0, 0x80001f80},
+        {8, SPLIT, V_PF, 0, 0, 0x11f80}, {4, 0xa100, V_GP, 0, 0, 0x11f80},
+    };
+    int bad = 0, count = 0;
+    fp_tables(c);
+    ((u64 *)c->ram)[1536 + (SUP >> 12)] &= ~4ull;
     mmu_reset(c);
-    u64 *g = (u64 *)dpage(c, 0), *idt = (u64 *)dpage(c, 1);
-    g[2] = 0x00af9b000000ffffull, g[3] = 0x00cf93000000ffffull;
-    g[5] = 0x00cff3000000ffffull, g[6] = 0x00affb000000ffffull;
-    u64 handler = CODE_VA + 0x1f000;
-    for (int v = 11; v <= 14; v++) {
-        idt[2 * v] = (handler & 0xffff) | 0x8e0000100000ull | (handler & 0xffff0000) << 32;
-        idt[2 * v + 1] = handler >> 32;
-    }
-    c->ram[0x41f000] = 0xf4;
-    c->gdt = (Seg){DATA_VA, 87}, c->idt = (Seg){DATA_VA + 4096, 4095};
-    c->tr.base = DATA_VA + 0x5004;
-    *(u64 *)(dpage(c, 5) + 8) = DATA_VA + 0x8800;
-    // 0/1: FXSAVE/FXRSTOR at CPL 0; 2/3: the same at CPL 3; 4/5: misaligned; 6: user FXSAVE on a supervisor page; 7: MXCSR mismatch.
-    for (int k = 0; k < 8; k++) {
-        int op = k & 1, user = k >= 2, mis = k == 4 || k == 5, sup = k == 6, badmx = k == 7;
-        if (badmx)
-            op = 1;
-        u8 code[] = {0x0f, 0xae, (u8)(op ? 0x0b : 0x03), 0xf4};
-        u32 off = 0x19000 + k * 32;
-        ram_write(c, 0x400000 + off, code, sizeof code);
-        int page = sup ? 9 : 10;
-        u64 pa = DATA_VA + (u64)page * 4096 + (mis ? 8 : 0x100);
-        if (sup) {
-            u64 *pt = (u64 *)c->ram;
-            pt[1536 + page] &= ~4ull;
-            mmu_reset(c);
-        }
-        FxState ref = {0};
-        for (int pass = 0; pass < 2; pass++) {
-            memset(c->r, 0, sizeof c->r);
-            memset(c->seg, 0, sizeof c->seg);
-            c->seg[1].sel = user ? 0x33 : 0x10, c->seg[2].sel = user ? 0x2b : 0x18;
-            c->cpl = user ? 3 : 0, c->mode = 8;
-            c->fsbase = 0x1111222233334444ull, c->gsbase = 0x5555666677778888ull;
-            mmu_set_cpl(c);
-            c->irq = c->halted = c->nexc = 0;
-            c->rip = CODE_VA + off;
-            set_rflags(c, STATUS | IF | CF | AF);
-            c->fcw = 0x037f, c->fsw = (k & 7) << 11 | 0x100;
-            c->ftw = (u8)(k * 37 + 11), c->fip = 0x123456789abcdef0ull + k, c->fdp = 0xfedcba9876543210ull ^ k;
-            c->mxcsr = 0x1f80;
-            for (int j = 0; j < 16; j++) {
-                c->x[j].q[0] = 0x0123456789abcdefull * (j + 1) + k;
-                c->x[j].q[1] = 0xfedcba9876543210ull * (j + 1) ^ (u64)k << 40;
-            }
-            for (int j = 0; j < 8; j++) {
-                c->st[j].m = 0x4000800000000000ull + j * 0x101010101010101ull + k;
-                c->st[j].se = (u16)(j * 0x1111 + k);
-            }
-            u8 *buf = dpage(c, page) + (mis ? 8 : 0x100);
-            if (op) {
-                memset(buf, 0x5a, 512);
-                for (int j = 0; j < 512; j++)
-                    buf[j] = (u8)(j * 73 + k * 19 + 5);
-                u64 mx = badmx ? 0x1fc0 : c->mxcsr;
-                memcpy(buf + 24, &(u64){mx | 0xffffull << 32}, 8);
-            } else
-                memset(buf, 0x5a, 512);
-            c->r[RBX] = pa;
-            u64 before = c->ninterp;
-            if (pass)
-                jit_run(c);
-            else
-                while (!interp_step(c)) ;
-            FxState o = {.fl = get_rflags(c), .rip = c->rip, .nexc = c->nexc, .fip = c->fip, .fdp = c->fdp,
-                         .fsbase = c->fsbase, .gsbase = c->gsbase, .fcw = c->fcw, .fsw = c->fsw, .ftw = c->ftw,
-                         .mxcsr = c->mxcsr, .cpl = c->cpl, .mode = c->mode, .halted = c->halted};
-            memcpy(o.r, c->r, sizeof o.r);
-            memcpy(o.x, c->x, sizeof o.x), memcpy(o.st, c->st, sizeof o.st), memcpy(o.seg, c->seg, sizeof o.seg);
-            memcpy(o.frame, dpage(c, 8) + 2048 - 48, 48);
-            memcpy(o.mem, buf, 512);
-            for (int j = 416; j < 512 && !op; j++)
-                if (buf[j] != 0x5a) {
-                    printf("fxsave case %d pass %d wrote byte %d, which a processor leaves alone\n", k, pass, j), bad++;
-                    break;
+    for (u32 k = 0; k < sizeof cases / sizeof *cases; k++) {
+        int mode = cases[k].mode, at = cases[k].at, vec = cases[k].vec;
+        int n = at == SPLIT ? 256 : 512, nx = mode == 8 ? 256 : 128;
+        u8 *buf = dpage(c, at >> 12) + (at & 4095);
+        u32 mx = cases[k].mx ? cases[k].mx : 0x1f80;
+        for (int op = !!cases[k].mx; op <= 1; op++) {
+            u8 code[] = {0xf0, 0x0f, 0xae, op << 3 | (mode == 2 ? 7 : 3), 0xf4}; // [bx] or [e/rbx]
+            int skip = !cases[k].lock, len = sizeof code - skip, off = 0x19000 + k * 32 + op * 16;
+            u64 rip = mode == 8 ? CODE_VA + off : mode == 4 ? CODE32 + off : off & 0xffff;
+            ram_write(c, 0x400000 + off, code + skip, len);
+            FxState in, ref, got;
+            for (int pass = (at == SUP || mode != 8) ? 2 : 0; pass < 4; pass++) {
+                int user = pass >= 2;
+                fp_start(c, user, rip);
+                c->cr0 = (c->cr0 & ~12ull) | cases[k].cr0;
+                c->fsbase = 0x1111222233334444ull, c->gsbase = 0x5555666677778888ull;
+                if (mode != 8) {
+                    c->mode = mode;
+                    c->seg[1] = (Seg){.sel = 0x23, .attr = 0xc0fb, .limit = ~0u};
+                    c->seg[2] = c->seg[3] = (Seg){.sel = 0x2b, .attr = 0xc0f3, .limit = ~0u};
+                    c->r[RSP] = DATA32 + 0x9800;
+                    if (mode == 2) {
+                        c->seg[1].base = CODE32 + 0x10000, c->seg[1].attr = 0xfb;
+                        c->seg[3].base = DATA32;
+                    }
                 }
-            if (!pass)
-                ref = o;
-            else {
-                u64 ni = c->ninterp - before;
-                if (memcmp(&ref, &o, sizeof o))
-                    printf("fxsave case %d (op %d user %d) mismatch, rip %llx flags %llx/%llx exception %llu interpreted %llu\n",
-                           k, op, user, c->rip, ref.fl, o.fl, o.nexc, (unsigned long long)ni), bad++;
-                if (!mis && !sup && !badmx && ni != (u64)user)
-                    printf("fxsave case %d interpreted %llu times\n", k, (unsigned long long)ni), bad++;
+                c->r[RBX] = (mode == 8 ? DATA_VA : mode == 4 ? DATA32 : 0) + at;
+                c->fcw = 0x037e, c->fsw = (k & 7) << 11 | 0x8081; // FX instructions do not wait for #MF
+                c->ftw = (u8)(k * 37 + 11), c->fip = 0x123456789abcdef0ull + k, c->fdp = 0xfedcba9876543210ull ^ k;
+                c->mxcsr = 0x1f80;
+                for (int j = 0; j < 16; j++) {
+                    c->x[j].q[0] = 0x0123456789abcdefull * (j + 1) + k;
+                    c->x[j].q[1] = 0xfedcba9876543210ull * (j + 1) ^ (u64)k << 40;
+                    memset(&c->yh[j], 0x80 + j, 16);
+                }
+                for (int j = 0; j < 8; j++)
+                    c->st[j] = (F80){0x4000800000000000ull + j * 0x101010101010101ull + k, (u16)(j * 0x1111 + k)};
+                for (int j = 0; j < n; j++)
+                    buf[j] = op ? (u8)(j * 73 + k * 19 + 5) : 0x5a;
+                if (op)
+                    memcpy(buf + 24, &(u64){mx | 0xffffull << 32}, 8);
+                fx_state(c, &in, buf, n);
+                u64 before = c->ninterp;
+                if (pass & 1) jit_run(c);
+                else while (!interp_step(c)) ;
+                fx_state(c, &got, buf, n);
+                if (!(pass & 1))
+                    ref = got;
+                int err = vec == V_GP || vec == V_PF;
+                u64 pf = (user << 2) | (!op << 1) | (at == SUP);
+                u64 cr2 = vec == V_PF ? DATA_VA + (at == SUP ? SUP : 0x10000) : in.cr2;
+                int ok = !memcmp(&ref, &got, sizeof got) && got.halted == 1 && got.nexc == !!vec && got.cr2 == cr2 &&
+                         got.rip == (vec ? fp_handler + vec + 1 : rip + len) && !memcmp(in.yh, got.yh, sizeof in.yh);
+                if (vec)
+                    ok &= got.r[RSP] == DATA_VA + 0x8800 - (err ? 48 : 40) && got.frame[1] == rip &&
+                          (!err || got.frame[0] == (vec == V_PF ? pf : 0));
+                if (vec || !op)
+                    ok &= got.fcw == in.fcw && got.fsw == in.fsw && got.ftw == in.ftw && got.fip == in.fip && got.fdp == in.fdp &&
+                          got.mxcsr == in.mxcsr && !memcmp(in.st, got.st, sizeof in.st) && !memcmp(in.x, got.x, sizeof in.x);
+                if (vec || op)
+                    ok &= !memcmp(in.mem, got.mem, n);
+                else // XP x64 uses the last 96 bytes; outside 64-bit mode even the XMM8..15 slots stay untouched.
+                    ok &= !memcmp(buf + 160, in.x, nx) && !memcmp(buf + 160 + nx, in.mem + 160 + nx, 352 - nx) &&
+                          *(u32 *)(buf + 24) == in.mxcsr && *(u32 *)(buf + 28) == 0xffff;
+                if (!vec && op)
+                    ok &= got.mxcsr == mx && !memcmp(got.x, buf + 160, nx) &&
+                          (mode == 8 || !memcmp(got.x + 8, in.x + 8, 128));
+                if ((pass & 1) && !vec && mode == 8 && mx == in.mxcsr)
+                    ok &= c->ninterp - before == (u64)user; // only the CPL 3 HLT
+                if (!ok)
+                    printf("%s fx%s %u mode %d cpl%d: want vector %d, exc %llu rip %llx frame %llx/%llx cr2 %llx mxcsr %x interpreted %llu\n",
+                           pass & 1 ? "jit" : "interp", op ? "rstor" : "save", k, mode * 8, user * 3, vec, got.nexc,
+                           got.rip, got.frame[0], got.frame[1], got.cr2, got.mxcsr, c->ninterp - before), bad++;
+                count++;
             }
         }
     }
+    printf("FXSAVE/FXRSTOR modes and faults: %d runs, %d mismatches\n", count, bad);
     jit_reset_user(c);
     return bad;
 }
