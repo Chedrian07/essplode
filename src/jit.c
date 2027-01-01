@@ -3453,20 +3453,22 @@ static void one_sys(int k, int n) {
         env_ls(2, 0, 17, offsetof(CPU, sfl));
         break;
     case 0x1ae: {
-        if ((I->reg & 7) == 2 || (I->reg & 7) == 3) {
+        int g = I->reg & 7;
+        if (g == 2 || g == 3) {
             mxcsr_op();
             break;
         }
+        int fmt = tmode == 8 ? I->rex & 8 : 0; // bit 3 of the state operation selects 64-bit FIP/FDP
         int ar = ea_reg();
         movr(1, 16, ar);
-        if ((I->reg & 7) >= 4) { // XSAVE, XRSTOR, XSAVEOPT
-            movi(17, (I->reg & 7) == 5 ? 0 : I->reg & 7);
+        if (g >= 4) { // XSAVE, XRSTOR, XSAVEOPT
+            movi(17, fmt | (g == 5 ? 0 : g));
             b_rt(vm_xss, 1);
             slow_if(1, 0, 17);
             yzero = 0;
             break;
         }
-        movi(17, !(I->reg & 7));
+        movi(17, fmt | !g); // FXSAVE, FXRSTOR
         if (tcpl)
             e(0xd40000a1u); // svc #5
         else
