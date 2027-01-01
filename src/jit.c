@@ -2806,10 +2806,12 @@ static void x87_op(void) {
         x87_ts_check();
         ea(1);
         if (g == 5) { // FLDCW
+            env_ls(1, 1, T1, offsetof(CPU, fsw));
+            logic_i(0, 0, T2, T1, bitmask(0x80, 0));
+            slow_if(0, 1, T2); // check for #MF before reading the new control word
             mem_ls(1, 1, 0, T0);
             logic_i(0, 1, T0, T0, bitmask(0x40, 0));
             env_ls(1, 0, T0, offsetof(CPU, fcw));
-            env_ls(1, 1, T1, offsetof(CPU, fsw));
             logic(0, 0, 1, T2, T1, T0, LSL, 0); // fsw & ~fcw
             logic_i(0, 0, T2, T2, bitmask(63, 0));
             addsub(0, 1, 0, T3, ZR, T2, LSL, 0);
