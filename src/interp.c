@@ -769,6 +769,9 @@ static void cpuid(CPU *c) {
 /* ---- XSAVE: the FXSAVE area, a 64-byte header, then the upper halves of YMM ---- */
 int interp_avx;
 #define CR4_OSXSAVE (1u << 18)
+static u64 fx_ptrmask(const CPU *c, const Insn *i) {
+    return c->mode == 8 && (i->rex & 8) ? ~0ull : 0xffffffff;
+}
 static void xstate(CPU *c, const Insn *i, int g) { // 4 XSAVE, 5 XRSTOR, 6 XSAVEOPT
     if (!interp_avx || !(c->cr4 & CR4_OSXSAVE))
         UD;
@@ -790,8 +793,7 @@ static void xstate(CPU *c, const Insn *i, int g) { // 4 XSAVE, 5 XRSTOR, 6 XSAVE
             xlate(c, last & ~4095ull, 1, USER);
         bv = (rd(c, va + 512, 8) & ~want) | (want & used);
         if (put & 1) {
-            memset(a, 0, 160);
-            f_fxsave(c, a);
+            f_fxsave(c, a, fx_ptrmask(c, i));
             mem(c, va, a, 24, 1, USER);
             mem(c, va + 32, a + 32, 128, 1, USER);
         }
@@ -817,7 +819,7 @@ static void xstate(CPU *c, const Insn *i, int g) { // 4 XSAVE, 5 XRSTOR, 6 XSAVE
     if (want & 6)
         c->mxcsr = mx;
     if (want & bv & 1)
-        f_fxrstor(c, a);
+        f_fxrstor(c, a, fx_ptrmask(c, i));
     else if (want & 1) {
         f_init(c);
         c->fip = c->fdp = 0;
@@ -1406,8 +1408,7 @@ static void sys(CPU *c, const Insn *i, u64 *next) {
             u8 a[416];
             if (!g) {
                 u32 m = 0xffff;
-                memset(a, 0, 160);
-                f_fxsave(c, a);
+                f_fxsave(c, a, fx_ptrmask(c, i));
                 memcpy(a + 24, &c->mxcsr, 4);
                 memcpy(a + 28, &m, 4);
                 memcpy(a + 160, c->x, n);
@@ -1418,7 +1419,7 @@ static void sys(CPU *c, const Insn *i, u64 *next) {
                 memcpy(&mx, a + 24, 4);
                 if (mx >> 16)
                     GP0;
-                f_fxrstor(c, a);
+                f_fxrstor(c, a, fx_ptrmask(c, i));
                 c->mxcsr = mx;
                 memcpy(c->x, a + 160, n);
             }
