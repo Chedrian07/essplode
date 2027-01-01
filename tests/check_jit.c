@@ -3830,6 +3830,9 @@ int main(int argc, char **argv) {
             else
                 st.fsw &= ~0x8080;
         } else {
+            // No IDT in random sequences. Start as after FNCLEX: even a masked flag could be
+            // unmasked by one random FLDCW and fault on the next. check_x87mf exercises that case.
+            st.fsw &= 0x7f00;
             for (int j = 0; j < 8; j++) {
                 st_in[j].m = st.mm[j];
                 st_in[j].se = (u16)xrnd();
